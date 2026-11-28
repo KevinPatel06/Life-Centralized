@@ -9,8 +9,6 @@ export type GoalId = 'gym' | 'trading' | 'cardio';
 export type Tag = 'trading' | 'health' | 'projects' | 'life';
 export type Urgency = 'now' | 'soon' | 'someday';
 export type PlanKind = 'lunch' | 'dinner' | 'hangout' | 'other';
-export type Background = 'linen' | 'beige' | 'oat' | 'charcoal';
-export type CardColor = 'sage' | 'cocoa';
 
 /**
  * A null end means the block runs until midnight (Wind down with no bedtime).
@@ -95,7 +93,8 @@ export interface Plan {
   createdAt: string;
   fromNoteId?: string;
 }
-export interface Note { id: string; text: string; createdAt: string; turnedInto?: { kind: 'task' | 'plan'; id: string } }
+/** A thought. New ones wait in "To sort" until they become a task or plan, or are kept as a note (`kept`). */
+export interface Note { id: string; text: string; createdAt: string; kept?: boolean; turnedInto?: { kind: 'task' | 'plan'; id: string } }
 /** A note on an imported iPhone event, keyed by the event's key (event id + occurrence start). */
 export interface EventNote { key: string; title: string; date: ISODate; text: string; updatedAt: string }
 
@@ -120,8 +119,7 @@ export interface CalendarState {
 }
 
 export interface Settings {
-  background: Background;
-  cards: CardColor;
+  /** Use the dark look while the iPhone is in Dark Mode. (Stored under its first name, from the Charcoal theme.) */
   charcoalInDark: boolean;
   centralizedCalendarId?: string;
   /** Monday of the newest week already closed into history. */

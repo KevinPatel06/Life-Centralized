@@ -60,9 +60,9 @@ export default function RootLayout() {
 
   if (failure) {
     return (
-      <View style={{ flex: 1, justifyContent: 'center', padding: 24, backgroundColor: '#F8F4ED' }}>
-        <Text style={{ fontSize: 17, color: '#2A241D' }}>Life Centralized couldn&apos;t open its data.</Text>
-        <Text style={{ marginTop: 8, color: '#6A6052' }}>{failure}</Text>
+      <View style={{ flex: 1, justifyContent: 'center', padding: 24, backgroundColor: '#E9EBEE' }}>
+        <Text style={{ fontSize: 17, color: '#16181C' }}>Life Centralized couldn&apos;t open its data.</Text>
+        <Text style={{ marginTop: 8, color: '#5B616B' }}>{failure}</Text>
       </View>
     );
   }
@@ -90,7 +90,8 @@ function AppStack() {
       <StatusBar style={t.dark ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.bg } }}>
         <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="settings" />
+        <Stack.Screen name="notes" />
+        <Stack.Screen name="day/[date]" options={{ ...sheet, sheetAllowedDetents: [0.75, 1] }} />
         <Stack.Screen name="quick-add" options={{ ...sheet, sheetAllowedDetents: 'fitToContents' }} />
         <Stack.Screen name="plan" options={{ ...sheet, sheetAllowedDetents: [1] }} />
         <Stack.Screen name="checkin/[date]" options={{ ...sheet, sheetAllowedDetents: [1] }} />

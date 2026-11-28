@@ -12,10 +12,57 @@ import { Txt } from './Txt';
 /** Room left under scrolling content for the floating tab bar. */
 export const TAB_BAR_SPACE = 120;
 
+/** Bento tiles sit flat on the grey ground; a whisper of shadow in light mode only. */
 export function shadow(t: Theme): ViewStyle {
-  return t.dark
-    ? { shadowColor: '#000', shadowOpacity: 0.6, shadowRadius: 12, shadowOffset: { width: 0, height: 10 } }
-    : { shadowColor: '#46321E', shadowOpacity: 0.18, shadowRadius: 12, shadowOffset: { width: 0, height: 8 } };
+  return t.dark ? {} : { shadowColor: '#16181C', shadowOpacity: 0.05, shadowRadius: 6, shadowOffset: { width: 0, height: 2 } };
+}
+
+/** A white Bento tile. */
+export function Tile({ children, style, dark = false }: { children: ReactNode; style?: StyleProp<ViewStyle>; dark?: boolean }) {
+  const t = useTheme();
+  return <View style={[{ backgroundColor: dark ? t.strong : t.card, borderRadius: 22, padding: 14 }, dark ? null : shadow(t), style]}>{children}</View>;
+}
+
+/** Two-way switch under a title, e.g. Week / Month. */
+export function Segmented<T extends string>({ options, value, onChange }: { options: { id: T; label: string }[]; value: T; onChange: (v: T) => void }) {
+  const t = useTheme();
+  return (
+    <View style={[styles.seg, { backgroundColor: t.dark ? t.fieldBg : '#DADDE2' }]} accessibilityRole="tablist">
+      {options.map((o) => {
+        const on = o.id === value;
+        return (
+          <Pressable
+            key={o.id}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: on }}
+            onPress={() => onChange(o.id)}
+            style={[styles.segBtn, on && { backgroundColor: t.card }]}
+          >
+            <Txt size={14} weight={on ? 700 : 600} color={on ? t.ink : t.muted}>
+              {o.label}
+            </Txt>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** A round 44pt button on the ground, e.g. week arrows. */
+export function RoundButton({ icon, label, onPress, disabled = false }: { icon: IconName; label: string; onPress: () => void; disabled?: boolean }) {
+  const t = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [styles.round, { backgroundColor: t.card, opacity: disabled ? 0.35 : pressed ? 0.7 : 1 }]}
+    >
+      <Icon name={icon} size={18} color={t.ink} strokeWidth={2.4} />
+    </Pressable>
+  );
 }
 
 /** A page on the theme background. Scrolls by default and leaves room for the tab bar. */
@@ -32,7 +79,7 @@ export function Screen({
 }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
-  const pad: ViewStyle = { paddingTop: insets.top + 16, paddingHorizontal: 18, paddingBottom: tabBar ? TAB_BAR_SPACE : insets.bottom + 24, gap: 16 };
+  const pad: ViewStyle = { paddingTop: insets.top + 14, paddingHorizontal: 16, paddingBottom: tabBar ? TAB_BAR_SPACE : insets.bottom + 24, gap: 12 };
   if (!scroll) return <View style={[{ flex: 1, backgroundColor: t.bg }, pad, contentStyle]}>{children}</View>;
   return (
     <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={[pad, contentStyle]} keyboardShouldPersistTaps="handled">
@@ -127,7 +174,7 @@ export function Tick({ checked, onPress, label, disabled = false }: { checked: b
           { borderColor: checked ? t.tickOn : t.tick, backgroundColor: checked ? t.tickOn : 'transparent', opacity: disabled ? 0.5 : 1 },
         ]}
       >
-        {checked ? <Icon name="check" size={16} color={t.tickMark} strokeWidth={3} /> : null}
+        {checked ? <Icon name="check" size={14} color={t.tickMark} strokeWidth={3.2} /> : null}
       </View>
     </Pressable>
   );
@@ -196,7 +243,7 @@ export const styles = StyleSheet.create({
   pill: { minHeight: 44, borderRadius: 99, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   primary: { minHeight: 54, borderRadius: 18, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
   tick: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  box: { width: 26, height: 26, borderRadius: 9, borderWidth: 2.5, alignItems: 'center', justifyContent: 'center' },
+  box: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   switch: { width: 52, height: 32, borderRadius: 99 },
   knob: {
     position: 'absolute',
@@ -211,4 +258,7 @@ export const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 1 },
   },
   back: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 44, alignSelf: 'flex-start', marginLeft: -6 },
+  seg: { flexDirection: 'row', borderRadius: 14, padding: 4 },
+  segBtn: { flex: 1, minHeight: 38, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
 });

@@ -89,6 +89,21 @@ const ICONS = {
   ),
   left: <Path d="M15 6l-6 6 6 6" />,
   right: <Path d="M9 6l6 6-6 6" />,
+  flag: <Path d="M5 21V4h11l-2 4 2 4H5" />,
+  sliders: (
+    <>
+      <Path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12" />
+      <Circle cx="16" cy="6" r="2" />
+      <Circle cx="10" cy="12" r="2" />
+      <Circle cx="18" cy="18" r="2" />
+    </>
+  ),
+  search: (
+    <>
+      <Circle cx="11" cy="11" r="6.5" />
+      <Path d="M16 16l4 4" />
+    </>
+  ),
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof ICONS;

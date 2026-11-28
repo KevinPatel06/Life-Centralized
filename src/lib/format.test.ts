@@ -7,6 +7,9 @@ import {
   plural,
   shortDate,
   timeRange,
+  dateSpan,
+  listJoin,
+  monthName,
   weekRange,
   weekTitle,
   weekdayLetter,
@@ -71,7 +74,20 @@ test('week titles and ranges', () => {
   expect(weekTitle(0)).toBe('This week');
   expect(weekTitle(1)).toBe('Next week');
   expect(weekTitle(8)).toBe('In 8 weeks');
+  expect(weekTitle(-1)).toBe('Last week');
+  expect(weekTitle(-3)).toBe('3 weeks ago');
   expect(weekRange('2026-11-02')).toBe('Nov 2 – 8');
   expect(weekRange('2026-11-30')).toBe('Nov 30 – Dec 6');
   expect(weekRange('2026-12-28')).toBe('Dec 28 – Jan 3');
+});
+
+test('spans, month names and lists', () => {
+  expect(dateSpan('2026-12-26', '2026-12-27')).toBe('Dec 26 – 27');
+  expect(dateSpan('2027-01-30', '2027-01-31')).toBe('Jan 30 – 31');
+  expect(dateSpan('2027-01-31', '2027-02-01')).toBe('Jan 31 – Feb 1');
+  expect(monthName('2026-12-01')).toBe('December');
+  expect(listJoin([])).toBe('');
+  expect(listJoin(['Wed'])).toBe('Wed');
+  expect(listJoin(['Wed', 'Sun'])).toBe('Wed and Sun');
+  expect(listJoin(['Mon', 'Wed', 'Sun'])).toBe('Mon, Wed and Sun');
 });

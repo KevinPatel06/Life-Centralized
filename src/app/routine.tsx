@@ -35,7 +35,7 @@ export default function RoutineScreen() {
   const store = useStore();
   const [weekday, setWeekday] = useState(() => (new Date().getDay() + 6) % 7);
   const day = s.template.days[weekday];
-  const dark = t.dark || s.settings.cards === 'cocoa';
+  const dark = t.dark;
 
   /** Apply an edit; returns false when the rules refused it. */
   const edit = (fn: (st: AppState) => AppState): boolean => {

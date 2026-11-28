@@ -69,13 +69,31 @@ export const weekdayLetter = (d: ISODate) => DAYS[weekdayOf(d)][0];
 export function weekTitle(offset: number): string {
   if (offset === 0) return 'This week';
   if (offset === 1) return 'Next week';
+  if (offset === -1) return 'Last week';
+  if (offset < 0) return `${-offset} weeks ago`;
   return `In ${offset} weeks`;
 }
 
 /** "Nov 2 – 8", or "Nov 30 – Dec 6" across a month. */
 export function weekRange(start: ISODate): string {
-  const a = fromISODate(start);
-  const b = fromISODate(addDays(start, 6));
+  return dateSpan(start, addDays(start, 6));
+}
+
+/** "Dec 26 – 27", or "Jan 30 – Feb 1" across a month. */
+export function dateSpan(from: ISODate, to: ISODate): string {
+  const a = fromISODate(from);
+  const b = fromISODate(to);
   const left = `${MONTHS[a.getMonth()]} ${a.getDate()}`;
   return a.getMonth() === b.getMonth() ? `${left} – ${b.getDate()}` : `${left} – ${MONTHS[b.getMonth()]} ${b.getDate()}`;
+}
+
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/** "December". */
+export const monthName = (d: ISODate) => MONTH_NAMES[fromISODate(d).getMonth()];
+
+/** "Wed", "Wed and Sun", "Mon, Wed and Sun". */
+export function listJoin(items: string[]): string {
+  if (items.length <= 1) return items.join('');
+  return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
 }

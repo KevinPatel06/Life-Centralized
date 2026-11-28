@@ -126,6 +126,8 @@ export interface PriorityRow {
   hasNote: boolean;
   bump?: string;
   done: boolean;
+  /** The one detail a row shows under its title: due, planned, in progress, starts, or moving to Now. */
+  detail?: { text: string; alert: boolean };
 }
 export interface PrioritiesView {
   open: number;
@@ -153,7 +155,29 @@ function toPriorityRow(t: Task, today: ISODate): PriorityRow & { urgency: Urgenc
   if (t.start && t.start > today) row.starts = t.start === addDays(today, 1) ? 'Starts tomorrow' : `Starts ${shortDate(t.start)}`;
   if (t.planned && t.planned.date >= today) row.planned = plannedLabel(t.planned, today);
   if (eff.bumpOn) row.bump = `Moves to Now on ${shortDate(eff.bumpOn)}`;
+  const detail = t.doneAt
+    ? undefined
+    : t.due && (eff.overdue || eff.urgency === 'now')
+      ? { text: eff.overdue ? `Overdue · ${shortDate(t.due)}` : `Due ${dayWord(t.due, today)}`, alert: true }
+      : row.planned
+        ? { text: `Planned · ${row.planned}`, alert: false }
+        : t.inProgress
+          ? { text: 'In progress', alert: false }
+          : row.starts
+            ? { text: row.starts, alert: false }
+            : t.due
+              ? { text: `Due ${dayWord(t.due, today)}`, alert: false }
+              : undefined;
+  if (detail) row.detail = detail;
   return row;
+}
+
+/** "today", "tomorrow", "Fri" this week, else "Dec 4th". */
+function dayWord(d: ISODate, today: ISODate): string {
+  if (d === today) return 'today';
+  if (d === addDays(today, 1)) return 'tomorrow';
+  if (d > today && weekStartOf(d) === weekStartOf(today)) return weekdayShort(d);
+  return shortDate(d);
 }
 
 export function buildPriorities(s: AppState, today: ISODate, filter: Tag | 'all'): PrioritiesView {

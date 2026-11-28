@@ -193,11 +193,11 @@ export default function PlanSheet() {
               })}
             </View>
             {timed.kind === 'at' ? (
-              <Wheel label="At" value={timed.time} onChange={(time) => update({ when: { kind: 'at', time } })} dark={t.dark || s.settings.cards === 'cocoa'} />
+              <Wheel label="At" value={timed.time} onChange={(time) => update({ when: { kind: 'at', time } })} dark={t.dark} />
             ) : (
               <>
-                <Wheel label="From" value={timed.start} onChange={(start) => update({ when: { ...timed, start } })} dark={t.dark || s.settings.cards === 'cocoa'} />
-                <Wheel label="To" value={timed.end} onChange={(end) => update({ when: { ...timed, end } })} dark={t.dark || s.settings.cards === 'cocoa'} />
+                <Wheel label="From" value={timed.start} onChange={(start) => update({ when: { ...timed, start } })} dark={t.dark} />
+                <Wheel label="To" value={timed.end} onChange={(end) => update({ when: { ...timed, end } })} dark={t.dark} />
                 {timed.end <= timed.start ? (
                   <Txt size={12.5} color={t.muted}>
                     The end needs to be after {clockAmPm(timed.start)}.

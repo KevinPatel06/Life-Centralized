@@ -16,7 +16,7 @@ export function emptyTemplate(): Template {
 
 export function emptyState(): AppState {
   return {
-    settings: { background: 'linen', cards: 'sage', charcoalInDark: false },
+    settings: { charcoalInDark: false },
     template: emptyTemplate(),
     goalTargets: { gym: 3, trading: 2, cardio: 3 },
     days: {},

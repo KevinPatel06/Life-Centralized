@@ -2,12 +2,16 @@ import {
   addNote,
   attachedNotes,
   deleteNote,
+  editNote,
   inboxNotes,
+  keepNote,
   noteToTask,
   noteWhen,
   quickAdd,
+  savedNotes,
   setEventNote,
   undoNoteToTask,
+  unkeepNote,
 } from './notes';
 import { updateTask } from './tasks';
 import { emptyState } from './template';
@@ -85,4 +89,22 @@ test('quick add saves a note or a Soon task', () => {
   expect(asNote.state.notes[asNote.id].text).toBe('Thing');
   const asTask = quickAdd(emptyState(), 'Thing', 'task', now);
   expect(asTask.state.tasks[asTask.id]).toMatchObject({ title: 'Thing', urgency: 'soon' });
+});
+
+test('kept notes leave "To sort" for Notes, can be searched, edited and put back', () => {
+  let s = emptyState();
+  const a = addNote(s, 'Alpha thought', new Date('2026-11-02T10:00:00Z'));
+  s = a.state;
+  const b = addNote(s, 'Beta thought', new Date('2026-11-02T11:00:00Z'));
+  s = b.state;
+  s = keepNote(s, a.id);
+  expect(inboxNotes(s).map((n) => n.id)).toEqual([b.id]);
+  expect(savedNotes(s).map((n) => n.id)).toEqual([a.id]);
+  expect(savedNotes(s, 'alp').map((n) => n.id)).toEqual([a.id]);
+  expect(savedNotes(s, 'zzz')).toEqual([]);
+  s = editNote(s, a.id, '  Alpha, edited ');
+  expect(s.notes[a.id].text).toBe('Alpha, edited');
+  s = unkeepNote(s, a.id);
+  expect(inboxNotes(s).map((n) => n.id).sort()).toEqual([a.id, b.id].sort());
+  expect(editNote(s, b.id, '   ').notes[b.id]).toBeUndefined();
 });

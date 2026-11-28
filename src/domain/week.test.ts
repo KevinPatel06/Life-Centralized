@@ -1,7 +1,8 @@
 import { localISO, routineState } from '../test/fixtures';
 import { openDays } from './lifecycle';
 import type { AppState } from './types';
-import { buildWeek } from './week';
+import { generateDayRecord } from './template';
+import { buildDay, buildMonth, buildWeek, minWeekOffset, nextFreeWeekend } from './week';
 
 const wednesday = new Date(2026, 10, 4, 12, 0);
 
@@ -75,4 +76,94 @@ test('days carry their check-in status', () => {
   const days = buildWeek(state(), wednesday, 0).days;
   expect(days[0].checkin).toEqual({ state: 'pending' });
   expect(days[3].checkin).toEqual({ state: 'none' });
+});
+
+// ——— History, free days and the month view ———
+
+function withLastWeek(): AppState {
+  const s = state();
+  const mon = generateDayRecord(s.template, '2026-10-26');
+  mon.ticks = { m: 'x' };
+  mon.checkin = { at: 'x', answers: { morning: 'done', evening: 'skipped' }, outcomes: { m: 'done', e: 'moved' }, unplannedTasks: [] };
+  mon.events = [{ key: 'ev|1', title: 'Event Past', start: localISO(2026, 10, 26, 19), end: localISO(2026, 10, 26, 20), allDay: false, calendarTitle: 'Cal A' }];
+  const thu = generateDayRecord(s.template, '2026-10-29');
+  thu.notCheckedIn = true;
+  s.days = { ...s.days, '2026-10-26': mon, '2026-10-29': thu };
+  s.moves = { mv: { id: 'mv', fromDate: '2026-10-26', itemId: 'e', toDate: '2026-10-29', toBlock: 'evening', at: 'x' } };
+  s.weeks = { '2026-10-26': { weekStart: '2026-10-26', goals: { gym: { count: 1, target: 3 }, trading: { count: 0, target: 2 }, cardio: { count: 0, target: 3 } } } };
+  return s;
+}
+
+test('you can go back as far as the oldest saved day', () => {
+  expect(minWeekOffset(state(), '2026-11-04')).toBe(0);
+  const s = withLastWeek();
+  expect(minWeekOffset(s, '2026-11-04')).toBe(-1);
+  expect(buildWeek(s, wednesday, -5)).toMatchObject({ offset: -1, minOffset: -1, kind: 'past', title: 'Last week', range: 'Oct 26 – Nov 1' });
+});
+
+test('a past week shows how each day went, its saved goals, and a recap', () => {
+  const week = buildWeek(withLastWeek(), wednesday, -1);
+  const [mon, , , thu, fri] = week.days;
+  expect(mon.status).toEqual({ kind: 'partly', label: 'Partly · 1 of 2' });
+  expect(mon.routine).toBe('Item M ✓ · Item E → Thu');
+  expect(mon.cards.map((c) => c.title)).toEqual(['Event Past']);
+  expect(mon.free).toBe(false);
+  expect(thu.status).toEqual({ kind: 'unchecked', label: 'Not checked in' });
+  expect(thu.routine).toBe('Item H · Item E');
+  expect(fri.status).toEqual({ kind: 'rest', label: 'Rest day' });
+  expect(week.goals.map((g) => `${g.count}/${g.target}`)).toEqual(['1/3', '0/2', '0/3']);
+  expect(week.summary).toBe('1 of 7 days checked in · 1 moved');
+  expect(week.days.flatMap((d) => d.rows).every((r) => !r.tickable)).toBe(true);
+});
+
+test('a past day with routine but no check-in reads "Not checked in"', () => {
+  const s = withLastWeek();
+  const mon = s.days['2026-10-26'];
+  const { checkin: _c, ...rest } = mon;
+  s.days['2026-10-26'] = { ...rest, notCheckedIn: true };
+  expect(buildWeek(s, wednesday, -1).days[0].status).toEqual({ kind: 'unchecked', label: 'Not checked in' });
+  expect(buildWeek(s, wednesday, -1).days[0].routine).toBe('Item M ✓ · Item E');
+});
+
+test('this week: free days from today on, and a routine count for today', () => {
+  const s = state();
+  s.plans = { p1: { id: 'p1', title: 'Plan 1', date: '2026-11-06', when: { kind: 'at', time: 19 * 60 }, kind: 'dinner', note: '', addToCalendar: false, createdAt: 'x' } };
+  const week = buildWeek(s, wednesday, 0);
+  expect(week.kind).toBe('current');
+  // Friday has Plan 1 and the recurring plan; Wed, Thu, Sat and Sun are free.
+  expect(week.summary).toBe('Free days left: Wed, Thu, Sat and Sun');
+  expect(week.days[2]).toMatchObject({ isToday: true, free: true, routine: 'No routine' });
+  expect(week.days[0]).toMatchObject({ past: true, routine: 'Routine · 0 of 2 done' });
+  expect(week.days[0].status).toBeUndefined();
+  expect(week.days[3]).toMatchObject({ routine: 'Item H' });
+  expect(buildWeek(s, wednesday, 1).summary).toBe('Free days: Mon, Tue, Wed, Thu, Sat and Sun');
+});
+
+test('the day sheet builds one date', () => {
+  const day = buildDay(state(), wednesday, '2026-11-05');
+  expect(day).toMatchObject({ name: 'Thursday', backupTags: ['Item E backup'], free: true });
+  expect(day.rows.map((r) => r.title)).toEqual(['Item H']);
+});
+
+test('the month shows plans only, Monday-first rows, and the next free weekend', () => {
+  const s = state();
+  s.plans = {
+    p1: { id: 'p1', title: 'Plan 1', date: '2026-11-07', when: { kind: 'block', block: 'afternoon' }, kind: 'lunch', note: '', addToCalendar: false, createdAt: 'x' },
+  };
+  const month = buildMonth(s, wednesday, 0);
+  expect(month).toMatchObject({ title: 'November', year: 2026, offset: 0 });
+  expect(month.weeks).toHaveLength(6);
+  expect(month.weeks[0][0]).toMatchObject({ date: '2026-10-26', inMonth: false });
+  expect(month.weeks[5][6]).toMatchObject({ date: '2026-12-06', inMonth: false });
+  const byDate = Object.fromEntries(month.weeks.flat().map((d) => [d.date, d]));
+  expect(byDate['2026-11-02'].kinds).toEqual([]); // routine only: not a plan
+  expect(byDate['2026-11-06'].kinds).toEqual(['hangout']); // the recurring Friday plan
+  expect(byDate['2026-11-07'].kinds).toEqual(['lunch']);
+  expect(byDate['2026-11-04']).toMatchObject({ isToday: true });
+  // Four Fridays with the recurring plan, plus Plan 1.
+  expect(month.planCount).toBe(5);
+  expect(month.nextFreeWeekend).toBe('Nov 14 – 15');
+  expect(nextFreeWeekend(s, '2026-11-08')).toBe('Nov 14 – 15');
+  expect(buildMonth(s, wednesday, -3).offset).toBe(0);
+  expect(buildMonth(s, wednesday, 1)).toMatchObject({ title: 'December', weeks: expect.any(Array) });
 });

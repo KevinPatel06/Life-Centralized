@@ -38,12 +38,12 @@ test('an older backup missing newer parts gets the defaults', () => {
   const file = makeBackup(s, now) as unknown as { data: Record<string, unknown> };
   delete file.data.eventNotes;
   delete file.data.calendar;
-  file.data.settings = { background: 'beige' };
+  file.data.settings = { charcoalInDark: true };
   const result = parseBackup(JSON.stringify(file));
   expect(result.ok).toBe(true);
   if (!result.ok) return;
   expect(result.state.eventNotes).toEqual({});
   expect(result.state.calendar).toEqual(emptyState().calendar);
-  expect(result.state.settings).toEqual({ ...emptyState().settings, background: 'beige' });
+  expect(result.state.settings).toEqual({ ...emptyState().settings, charcoalInDark: true });
   expect(result.state.tasks).toEqual(s.tasks);
 });

@@ -50,10 +50,42 @@ export function undoNoteToTask(s: AppState, noteId: string): AppState {
   return { ...next, notes: { ...next.notes, [noteId]: rest } };
 }
 
+/** "To sort": new thoughts not yet a task, a plan or a kept note. Newest first. */
 export function inboxNotes(s: AppState): Note[] {
   return Object.values(s.notes)
-    .filter((n) => !n.turnedInto)
+    .filter((n) => !n.turnedInto && !n.kept)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+/** Notes kept as notes, newest first, optionally matching a search. */
+export function savedNotes(s: AppState, query = ''): Note[] {
+  const q = query.trim().toLowerCase();
+  return Object.values(s.notes)
+    .filter((n) => n.kept && !n.turnedInto && (!q || n.text.toLowerCase().includes(q)))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+/** Keep a thought as a note: it leaves "To sort" for Notes. */
+export function keepNote(s: AppState, id: string): AppState {
+  const note = s.notes[id];
+  if (!note || note.kept) return s;
+  return { ...s, notes: { ...s.notes, [id]: { ...note, kept: true } } };
+}
+
+/** Put a kept note back into "To sort". */
+export function unkeepNote(s: AppState, id: string): AppState {
+  const note = s.notes[id];
+  if (!note?.kept) return s;
+  const { kept: _k, ...rest } = note;
+  return { ...s, notes: { ...s.notes, [id]: rest } };
+}
+
+/** Edit a kept note's text. Empty text deletes the note. */
+export function editNote(s: AppState, id: string, text: string): AppState {
+  const note = s.notes[id];
+  if (!note) return s;
+  if (!text.trim()) return deleteNote(s, id);
+  return { ...s, notes: { ...s.notes, [id]: { ...note, text: text.trim() } } };
 }
 
 export interface AttachedNote {

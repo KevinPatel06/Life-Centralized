@@ -2,18 +2,17 @@ import { router } from 'expo-router';
 import { type ReactNode, useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
-import { shareBackup, pickBackup } from '../data/backupFiles';
-import { useAppState, useStore } from '../data/StoreContext';
-import { calendarGroups } from '../domain/calendar';
-import { startOfDay } from '../domain/lifecycle';
-import { restoreFlow, setBackground, setCards, setCharcoalInDark, setGoalTarget } from '../domain/settings';
-import type { GoalId } from '../domain/types';
-import { toISODate } from '../lib/dates';
-import { Icon } from '../ui/Icon';
-import { BackLink, Card, Screen, Switch, shadow } from '../ui/kit';
-import { BACKGROUNDS, CARDS, resolveTheme } from '../ui/theme';
-import { useTheme } from '../ui/ThemeContext';
-import { Txt } from '../ui/Txt';
+import { shareBackup, pickBackup } from '../../data/backupFiles';
+import { useAppState, useStore } from '../../data/StoreContext';
+import { calendarGroups } from '../../domain/calendar';
+import { startOfDay } from '../../domain/lifecycle';
+import { restoreFlow, setCharcoalInDark, setGoalTarget } from '../../domain/settings';
+import type { GoalId } from '../../domain/types';
+import { toISODate } from '../../lib/dates';
+import { Icon } from '../../ui/Icon';
+import { Card, Screen, Switch, shadow } from '../../ui/kit';
+import { useTheme } from '../../ui/ThemeContext';
+import { Txt } from '../../ui/Txt';
 
 const GOALS: { id: GoalId; name: string }[] = [
   { id: 'gym', name: 'Gym' },
@@ -28,7 +27,6 @@ export default function Settings() {
   const s = useAppState();
   const store = useStore();
   const [goalsOpen, setGoalsOpen] = useState(false);
-  const cardHex = resolveTheme(s.settings, 'light').card;
 
   async function backUp() {
     try {
@@ -70,67 +68,17 @@ export default function Settings() {
   }
 
   return (
-    <Screen tabBar={false}>
-      <BackLink label="Today" onPress={() => router.back()} />
-      <Txt kind="display" weight={700} size={40}>
+    <Screen>
+      <Txt kind="display" weight={700} size={28} accessibilityRole="header" style={{ letterSpacing: -0.5 }}>
         Settings
       </Txt>
 
-      <Section>Theme</Section>
+      <Section>Look</Section>
       <Card>
-        <Txt size={13} weight={600} color={t.muted}>
-          Background
-        </Txt>
-        <View style={styles.grid}>
-          {BACKGROUNDS.map((b) => {
-            const on = s.settings.background === b.id;
-            return (
-              <Pressable
-                key={b.id}
-                accessibilityRole="button"
-                accessibilityState={{ selected: on }}
-                accessibilityLabel={`${b.name} background`}
-                onPress={() => store.update((st) => setBackground(st, b.id))}
-                style={[styles.swatch, { backgroundColor: t.fieldBg, borderColor: on ? t.accent : 'transparent' }]}
-              >
-                <View style={[styles.preview, { backgroundColor: b.swatch }]}>
-                  <View style={[styles.bar, { backgroundColor: cardHex }]} />
-                  <View style={[styles.bar, styles.barShort, { backgroundColor: cardHex }]} />
-                </View>
-                <Txt size={12.5} weight={600} color={t.ink}>
-                  {b.name}
-                </Txt>
-              </Pressable>
-            );
-          })}
-        </View>
-        <Txt size={13} weight={600} color={t.muted}>
-          Cards
-        </Txt>
-        <View style={styles.grid}>
-          {CARDS.map((c) => {
-            const on = s.settings.cards === c.id;
-            return (
-              <Pressable
-                key={c.id}
-                accessibilityRole="button"
-                accessibilityState={{ selected: on }}
-                accessibilityLabel={`${c.name} cards`}
-                onPress={() => store.update((st) => setCards(st, c.id))}
-                style={[styles.swatch, styles.swatchRow, { backgroundColor: t.fieldBg, borderColor: on ? t.accent : 'transparent' }]}
-              >
-                <View style={[styles.cardDot, { backgroundColor: c.swatch, borderColor: c.accent }]} />
-                <Txt size={14} weight={600} color={t.ink}>
-                  {c.name}
-                </Txt>
-              </Pressable>
-            );
-          })}
-        </View>
         <View style={styles.row}>
           <View style={{ flex: 1 }}>
             <Txt size={15} color={t.ink}>
-              Use Charcoal in Dark Mode
+              Dark look in Dark Mode
             </Txt>
             <Txt size={12.5} color={t.muted}>
               Switches when your iPhone does
@@ -138,7 +86,7 @@ export default function Settings() {
           </View>
           <Switch
             value={s.settings.charcoalInDark}
-            label="Use Charcoal when iPhone is in Dark Mode"
+            label="Use the dark look when iPhone is in Dark Mode"
             onChange={(on) => store.update((st) => setCharcoalInDark(st, on))}
           />
         </View>
@@ -243,13 +191,6 @@ function StepButton({ label, icon, onPress }: { label: string; icon: 'minus' | '
 
 const styles = StyleSheet.create({
   section: { marginTop: 6, marginBottom: -6, marginLeft: 4, letterSpacing: 0.7 },
-  grid: { flexDirection: 'row', gap: 8 },
-  swatch: { flex: 1, borderWidth: 2, borderRadius: 16, padding: 6, paddingBottom: 8, alignItems: 'center', gap: 6 },
-  swatchRow: { flexDirection: 'row', minHeight: 52, paddingRight: 10, justifyContent: 'flex-start' },
-  preview: { alignSelf: 'stretch', height: 52, borderRadius: 11, padding: 6, gap: 4, justifyContent: 'flex-end', borderWidth: 1, borderColor: 'rgba(0,0,0,0.12)' },
-  bar: { height: 12, borderRadius: 5 },
-  barShort: { width: '55%', height: 7 },
-  cardDot: { width: 36, height: 36, borderRadius: 11, borderWidth: 4 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
   links: { borderRadius: 22, paddingHorizontal: 14 },
   link: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52 },

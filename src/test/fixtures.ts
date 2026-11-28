@@ -12,7 +12,7 @@ export function fullState(): AppState {
   day.events = [{ key: 'e1|2026-11-02', title: 'Event A', start: '2026-11-02T15:00:00.000Z', end: '2026-11-02T16:00:00.000Z', allDay: false, calendarTitle: 'Cal A' }];
   return {
     ...s,
-    settings: { ...s.settings, background: 'oat', centralizedCalendarId: 'cal-c', lastWeekClosed: '2026-10-26' },
+    settings: { ...s.settings, charcoalInDark: true, centralizedCalendarId: 'cal-c', lastWeekClosed: '2026-10-26' },
     days: { '2026-11-02': day },
     weeks: { '2026-10-26': { weekStart: '2026-10-26', goals: { gym: { count: 2, target: 3 }, trading: { count: 0, target: 2 }, cardio: { count: 1, target: 3 } } } },
     moves: { m1: { id: 'm1', fromDate: '2026-11-02', itemId: 'i1', toDate: '2026-11-05', toBlock: 'morning', at: '2026-11-03T02:00:00.000Z' } },

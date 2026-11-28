@@ -5,7 +5,9 @@ Status: approved by the owner, 2026-11-02
 
 A personal iPhone app that helps one person stick to a daily routine. It also keeps their priorities, plans and notes in one place, and pulls in their iPhone calendar.
 
-Visual reference: the clickable mockup, kept locally at `.superpowers/brainstorm/today-styles-v7.html` (gitignored) and privately at https://claude.ai/artifact/M3iRCb7wfFo9Me3Zrtusaw. It has nine screens: Today, Week, Add a plan, Priorities, Task details, Notes, Check-in, Settings and iPhone calendar. The owner approved every screen. The data in it is illustrative.
+> **Redesign, 2026-11-28 (§12 wins where it differs):** the app moved to the "Bento" look, Week gained past weeks and a plans-only Month view, Notes folded into Priorities, and Settings became a tab. Mockups: the private canvas https://claude.ai/artifact/HBt2ZWL8rqTZKEkTjfEdFt, page "Round 3 · Your picks".
+
+Visual reference (original look): the clickable mockup, kept locally at `.superpowers/brainstorm/today-styles-v7.html` (gitignored) and privately at https://claude.ai/artifact/M3iRCb7wfFo9Me3Zrtusaw. It has nine screens: Today, Week, Add a plan, Priorities, Task details, Notes, Check-in, Settings and iPhone calendar. The owner approved every screen. The data in it is illustrative.
 
 > **This repo is public.** Nothing personal goes in it: no names, routine contents, task text, calendar data or health or finance details. That covers code, fixtures, tests, commit messages and release assets. Personal starter data goes in a gitignored local file and reaches the phone through the app's own restore feature (see "Starter data").
 
@@ -40,7 +42,7 @@ Priorities matter, but they come second to the routine. The app also has to make
 - Home screen widgets, Live Activities or any other app extension. They can't work inside LiveContainer.
 - iCloud sync, accounts, multiple devices, a web version, Android, or an App Store release.
 - AI features. The buddy's lines are rule-based.
-- Browsing past weeks. Week starts at the current week. Past weeks are still **saved** as history (§6); there's just no screen for them yet.
+- ~~Browsing past weeks.~~ Added in the 2026-11-28 redesign (§12).
 - Notifications of any kind.
 - Health tracking beyond a "Health" tag on tasks.
 
@@ -191,7 +193,7 @@ Not mocked; my call. It opens a small sheet with one text field and three button
 
 These follow the mockup. Behavior not described here is shown in the mockup.
 
-**Tab bar:** Today · Priorities · **+** (quick add) · Week · Notes. Settings opens from a gear at the top of Today.
+**Tab bar:** Today · Priorities · **+** (quick add) · Week · Settings (since 2026-11-28; Notes lives inside Priorities, see §12).
 
 ### Today
 - **Header:** weekday in big display type. Under it, "Nov 2nd · **2 blocks to go**": ordinal date, a dot separator, and the bold count of the current and later blocks.
@@ -427,3 +429,41 @@ Before building features, ship a throwaway **spike IPA** through the real pipeli
 - The check-in happens **once a day** and only when the owner starts it: **End my day** on Today, or the **Check in** marker next to a day on Week. Check-ins never pop up by themselves. Days not yet checked in wait on Week to be finalized. The owner may change this later.
 - **Past weeks aren't browsable, but everything is kept as history** for a future view or export.
 - (2026-11-03) The iPhone calendar import reads **one year ahead** instead of 8 weeks, so all birthdays can be imported and kept or hidden.
+
+## 12. Bento redesign (owner decisions, 2026-11-28)
+
+The owner compared four directions and picked **Bento**, then picked layouts for Week and Priorities. This section replaces the parts of §4 and §5 it covers.
+
+### Look
+- **Ground and tiles:** light grey ground `#E9EBEE`, white tiles with 22px radius and almost no shadow. Text `#16181C`, muted `#5B616B`.
+- **One accent:** orange `#FF8A4C` with `#1F1300` text on it (Now chip, today's date, progress). The amber "Now" urgency chip and Check in pill stay `#F2B04A`.
+- **A dark tile** (`#16181C`) for the buddy line and the Notes shelf.
+- **Plan tints:** food (lunch, dinner) amber, hangouts green, birthdays and holidays pink, everything else blue. They're used for plan chips, month dots and day sheets.
+- **Type:** DM Sans for everything, bundled in the app. Fredoka and Lexend are gone.
+- **Themes:** the four backgrounds and two card colors are retired. Settings keeps one switch, **Dark look in Dark Mode**, stored under the old `charcoalInDark` key so existing data keeps working.
+- **Kept:** the alien buddy, no countdowns, and no goal pills on Today.
+
+### Today
+- A big tile for the current block (kicker **NOW**, or **UP FIRST** before the day starts) with its ticks.
+- Small tiles around it: **Coming up** (plans and iPhone events in the current block), **Heads-up** (birthday), **Earlier** (finished blocks with their marks), **Later** (the next block, then the rest).
+- The buddy's line sits on the dark tile with **End day** (or **Checked in**, which reopens the check-in).
+
+### Week tab
+- A **Week / Month** switch under the title.
+- **Week:** one row per day. The top line shows the plans as colored chips (up to two, then "+N") or a green **Free**. Under it is one grey routine line: the items for days ahead, "Routine · 2 of 3 done" for today and earlier this week, or what happened for past days ("Gym ✓ · Trading → Thu · Jump rope skipped"). Days still waiting get the **Check in** pill.
+- **Goals tile:** Gym / Trading / Cardio as "2 of 3" with thin bars (green once met), plus one line. This week: "Free days left: Wed and Sun". Weeks ahead: "Free days: …". Past weeks: "6 of 7 days checked in · 1 moved · 1 skipped".
+- **Past weeks (history):** the back arrow goes as far as the oldest saved day. Past days show a status chip: Done · x of y, Partly · x of y, Skipped, Not checked in, or Rest day. Goals come from the saved week record. iPhone events come from each day's saved snapshot. Everything is read-only; a **Today** button jumps back.
+- **Month:** **plans only.** Routine items (gym, cardio, work) never show. A day with plans gets a soft fill and one dot per plan (up to 3, colored by kind). Free days are just the number. Tapping a day lists its plans below, with **Open day** and **+** (add a plan, today or later). A small tile shows "Plans this month" and "Next free weekend" (searching up to 26 weeks ahead). The month runs from the oldest saved day to 12 months ahead.
+- **Day sheet** (tap a row, or Open day): the day's plans, its routine with ticks (today and earlier this week only), its note and backup tags, Check in / Change check-in, and Add a plan. Past days are read-only.
+
+### Priorities (with Notes)
+- **One field:** "Add a task or a thought…". Whatever is typed lands in **To sort**, as do Quick add notes.
+- **To sort:** each thought has **Task** (becomes a Soon task, with Undo) and **Note** (kept as a note). Long press offers Make it a plan or Delete.
+- **Now and Soon:** clean lists. A row has a round tick, the title, **one** detail line, a note icon, and a small tag dot. The detail is the first that applies: due within the week or overdue (in accent), planned, in progress, starts, due later. There are no tag filter chips.
+- **Shelves:** **Someday** and **Done** expand in place. **Notes** opens the Notes screen.
+- **Notes screen:** search, plus **Saved** (kept notes; tap to edit, long press for Make it a task, Back to To sort, Delete) and **On tasks & plans** (unchanged).
+- **Data:** a note gains an optional `kept` flag. "To sort" is a note that isn't kept and hasn't been turned into a task or plan.
+
+### Settings
+- A tab now, with no back link. It holds the dark-look switch, Weekly goals, Routine blocks, iPhone calendar, Back up and Restore.
+

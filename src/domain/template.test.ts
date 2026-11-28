@@ -59,9 +59,9 @@ test('emptyTemplate has 7 days with default blocks and nothing in them', () => {
   expect(t.days.every((d) => d.items.length === 0 && d.plans.length === 0)).toBe(true);
 });
 
-test('emptyState starts on Linen + Sage with the default goal targets', () => {
+test('emptyState starts on the light look with the default goal targets', () => {
   const s = emptyState();
-  expect(s.settings).toEqual({ background: 'linen', cards: 'sage', charcoalInDark: false });
+  expect(s.settings).toEqual({ charcoalInDark: false });
   expect(s.goalTargets).toEqual({ gym: 3, trading: 2, cardio: 3 });
   expect(s.calendar.imported).toBe(false);
   expect(Object.keys(s.tasks)).toHaveLength(0);

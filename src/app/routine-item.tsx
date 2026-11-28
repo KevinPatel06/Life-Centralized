@@ -59,7 +59,7 @@ export default function RoutineItemSheet() {
     );
   }
   const update = (patch: Partial<Draft>) => setD((x) => (x ? { ...x, ...patch } : x));
-  const dark = t.dark || s.settings.cards === 'cocoa';
+  const dark = t.dark;
   const today = () => toISODate(new Date());
 
   function save() {

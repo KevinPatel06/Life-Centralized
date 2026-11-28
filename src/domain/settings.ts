@@ -1,15 +1,7 @@
 // Settings changes (spec §4 Settings) as pure functions over the state.
 import type { ParseResult } from '../data/backup';
 import { plural } from '../lib/format';
-import type { AppState, Background, CardColor, GoalId } from './types';
-
-export function setBackground(s: AppState, background: Background): AppState {
-  return { ...s, settings: { ...s.settings, background } };
-}
-
-export function setCards(s: AppState, cards: CardColor): AppState {
-  return { ...s, settings: { ...s.settings, cards } };
-}
+import type { AppState, GoalId } from './types';
 
 export function setCharcoalInDark(s: AppState, charcoalInDark: boolean): AppState {
   return { ...s, settings: { ...s.settings, charcoalInDark } };

@@ -56,7 +56,7 @@ export default function TaskSheet() {
     );
   }
   const update = (patch: Partial<Draft>) => setDraft((d) => (d ? { ...d, ...patch } : d));
-  const dark = t.dark || s.settings.cards === 'cocoa';
+  const dark = t.dark;
 
   function save() {
     store.update((st) => updateTask(st, task!.id, draft!, new Date()));

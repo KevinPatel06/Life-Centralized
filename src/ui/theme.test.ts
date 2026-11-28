@@ -1,39 +1,32 @@
 import { emptyState } from '../domain/template';
 import type { Settings } from '../domain/types';
-import { BACKGROUNDS, CARDS, resolveTheme } from './theme';
+import { DARK, LIGHT, planTint, resolveTheme } from './theme';
 
 const base = emptyState().settings;
 const with_ = (p: Partial<Settings>): Settings => ({ ...base, ...p });
 
-test('the default is Linen + Sage', () => {
+test('the default is the light Bento look', () => {
   const t = resolveTheme(base, 'light');
-  expect(t).toMatchObject({ bg: '#F8F4ED', onBg: '#2A241D', card: '#DCE6D5', accent: '#47705A', fabBg: '#2B2219', fabInk: '#F7F0E3', dark: false });
+  expect(t).toMatchObject({ bg: '#E9EBEE', card: '#FFFFFF', ink: '#16181C', accent: '#FF8A4C', ringInk: '#1F1300', dark: false });
   expect(t.nowChip).toBe('#F2B04A');
-  expect(t.nowChipInk).toBe('#2A1C00');
 });
 
-test('Charcoal + Cocoa uses the darker card override', () => {
-  const t = resolveTheme(with_({ background: 'charcoal', cards: 'cocoa' }), 'light');
-  expect(t).toMatchObject({ bg: '#1D1E1C', card: '#43352D', nowBg: '#4F3F35', tabBg: '#43352D', dark: true });
+test('the dark look applies only when the switch is on and the phone is dark', () => {
+  expect(resolveTheme(with_({ charcoalInDark: true }), 'dark')).toBe(DARK);
+  expect(resolveTheme(with_({ charcoalInDark: true }), 'light')).toBe(LIGHT);
+  expect(resolveTheme(with_({ charcoalInDark: false }), 'dark')).toBe(LIGHT);
+  expect(resolveTheme(with_({ charcoalInDark: true }), null)).toBe(LIGHT);
 });
 
-test('Oat + Cocoa keeps the regular cocoa card', () => {
-  expect(resolveTheme(with_({ background: 'oat', cards: 'cocoa' }), 'light')).toMatchObject({
-    bg: '#E2D5BF',
-    card: '#3A2E28',
-    fabBg: '#F2B866',
-    accent: '#9C5420',
-  });
+test('both looks define every token', () => {
+  expect(Object.keys(DARK).sort()).toEqual(Object.keys(LIGHT).sort());
 });
 
-test('Charcoal in Dark Mode applies only when the switch is on and the phone is dark', () => {
-  expect(resolveTheme(with_({ charcoalInDark: true }), 'dark').bg).toBe('#1D1E1C');
-  expect(resolveTheme(with_({ charcoalInDark: true }), 'light').bg).toBe('#F8F4ED');
-  expect(resolveTheme(with_({ charcoalInDark: false }), 'dark').bg).toBe('#F8F4ED');
-  expect(resolveTheme(with_({ charcoalInDark: true }), null).bg).toBe('#F8F4ED');
-});
-
-test('swatch lists follow the spec order', () => {
-  expect(BACKGROUNDS.map((b) => b.name)).toEqual(['Linen', 'Beige', 'Oat', 'Charcoal']);
-  expect(CARDS.map((c) => c.name)).toEqual(['Sage', 'Cocoa']);
+test('plan tints group food, hangouts, birthdays and the rest', () => {
+  expect(planTint('lunch', LIGHT)).toBe(LIGHT.tint.food);
+  expect(planTint('dinner', LIGHT)).toBe(LIGHT.tint.food);
+  expect(planTint('hangout', LIGHT)).toBe(LIGHT.tint.hangout);
+  expect(planTint('birthday', LIGHT)).toBe(LIGHT.tint.birthday);
+  expect(planTint('event', LIGHT)).toBe(LIGHT.tint.other);
+  expect(planTint('other', DARK)).toBe(DARK.tint.other);
 });

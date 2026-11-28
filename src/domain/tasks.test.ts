@@ -90,6 +90,20 @@ describe('the Priorities view', () => {
     expect(v.done.map((r) => r.id)).toEqual(['g', 'f']);
   });
 
+  test('each row shows one detail: due, planned, in progress, then starts', () => {
+    const s = sample();
+    s.tasks.h = task({ id: 'h', title: 'Planned', urgency: 'soon', tag: 'life', planned: { date: '2026-11-06', block: 'evening' }, createdAt: '6' });
+    const v = buildPriorities(s, WED, 'all');
+    const row = (id: string) => [...v.sections.flatMap((x) => x.rows), ...v.done].find((r) => r.id === id)!;
+    expect(row('c').detail).toEqual({ text: 'Overdue · Nov 1st', alert: true });
+    expect(row('a').detail).toEqual({ text: 'Due Sat', alert: true });
+    expect(row('d').detail).toEqual({ text: 'In progress', alert: false });
+    expect(row('h').detail).toEqual({ text: 'Planned · Fri · Evening', alert: false });
+    expect(row('e').detail).toEqual({ text: 'Starts tomorrow', alert: false });
+    expect(row('b').detail).toEqual({ text: 'Due Nov 24th', alert: false });
+    expect(row('g').detail).toBeUndefined();
+  });
+
   test('a tag filter narrows the lists but not the counts', () => {
     const v = buildPriorities(sample(), WED, 'trading');
     expect(v.open).toBe(5);

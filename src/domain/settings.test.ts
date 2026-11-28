@@ -1,14 +1,11 @@
 import { parseBackup } from '../data/backup';
 import { fullState } from '../test/fixtures';
-import { restoreFlow, setBackground, setCards, setCharcoalInDark, setGoalTarget } from './settings';
+import { restoreFlow, setCharcoalInDark, setGoalTarget } from './settings';
 import { emptyState } from './template';
 
-test('theme setters change only settings', () => {
+test('the dark-look switch changes only settings', () => {
   const s = fullState();
-  const a = setBackground(s, 'charcoal');
-  expect(a.settings.background).toBe('charcoal');
-  expect(a.tasks).toBe(s.tasks);
-  expect(setCards(s, 'cocoa').settings.cards).toBe('cocoa');
+  expect(setCharcoalInDark(s, true).tasks).toBe(s.tasks);
   expect(setCharcoalInDark(s, true).settings.charcoalInDark).toBe(true);
   expect(setCharcoalInDark(s, true).template).toBe(s.template);
 });
