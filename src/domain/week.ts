@@ -30,6 +30,8 @@ export interface WeekCard {
   source: 'plan' | 'iphone' | 'routine';
   planId?: string;
   eventKey?: string;
+  /** A standing plan: its usual date this week, and whether it was moved for this week. */
+  standing?: { planId: string; from: ISODate; moved: boolean };
 }
 /** How a finished day went, from its check-in. */
 export interface DayStatus { kind: 'done' | 'partly' | 'skipped' | 'unchecked' | 'rest'; label: string }
@@ -87,7 +89,16 @@ export function minWeekOffset(s: AppState, today: ISODate): number {
 
 function toCard(s: AppState, e: DayEntry): WeekCard | null {
   if (e.type === 'plan') return { key: e.key, time: whenLabel(e.plan.when), title: e.plan.title, kind: e.plan.kind, source: 'plan', planId: e.plan.id };
-  if (e.type === 'recurring') return { key: e.key, time: whenLabel(e.plan.when), title: e.plan.title, kind: e.plan.kind, source: 'routine' };
+  if (e.type === 'recurring') {
+    return {
+      key: e.key,
+      time: whenLabel(e.plan.when),
+      title: e.plan.title,
+      kind: e.plan.kind,
+      source: 'routine',
+      standing: { planId: e.plan.id, from: e.from, moved: e.moved },
+    };
+  }
   if (e.type === 'event') {
     const ev = e.event;
     return {
@@ -263,7 +274,11 @@ export function buildWeek(s: AppState, now: Date, offset: number): WeekView {
   };
 }
 
-// ——— Month: plans only, so free days stand out ———
+// ——— Month: hangouts (lunches and dinners included) and birthdays only, so free days stand out ———
+
+/** The only kinds the month grid shows. Lunches and dinners count as hangouts there. */
+export const MONTH_KINDS: CardKind[] = ['hangout', 'birthday'];
+const monthKind = (k: CardKind): CardKind => (k === 'lunch' || k === 'dinner' ? 'hangout' : k);
 
 export interface MonthDay { date: ISODate; dayNum: number; inMonth: boolean; isToday: boolean; past: boolean; kinds: CardKind[] }
 export interface MonthView {
@@ -274,6 +289,7 @@ export interface MonthView {
   year: number;
   /** Rows of 7, Monday first. */
   weeks: MonthDay[][];
+  /** Hangouts and birthdays in the month. */
   planCount: number;
   /** "Dec 26 – 27", the next Saturday and Sunday with no plans. */
   nextFreeWeekend?: string;
@@ -320,7 +336,9 @@ export function buildMonth(s: AppState, now: Date, offset: number): MonthView {
     for (let i = 0; i < 7; i++) {
       const date = addDays(w, i);
       const inMonth = fromISODate(date).getMonth() === month;
-      const kinds = dayCards(s, date, today).map((c) => c.kind);
+      const kinds = dayCards(s, date, today)
+        .map((c) => monthKind(c.kind))
+        .filter((k) => MONTH_KINDS.includes(k));
       if (inMonth) planCount += kinds.length;
       row.push({ date, dayNum: Number(date.slice(8)), inMonth, isToday: date === today, past: date < today, kinds });
     }

@@ -22,6 +22,7 @@ export function emptyState(): AppState {
     days: {},
     weeks: {},
     moves: {},
+    planMoves: {},
     tasks: {},
     plans: {},
     notes: {},

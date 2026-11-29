@@ -1,4 +1,4 @@
-// Week tab: a list of days (this week, past weeks for history, or weeks ahead), or a month of plans only.
+// Week tab: a list of days (this week, past weeks for history, or weeks ahead), or a month of hangouts and birthdays.
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -11,6 +11,7 @@ import { Icon } from '../../ui/Icon';
 import { RoundButton, Screen, Segmented, Tile } from '../../ui/kit';
 import { useTheme } from '../../ui/ThemeContext';
 import { Txt } from '../../ui/Txt';
+import { MOVE_HINT, useMoveStandingPlan } from '../../ui/useMoveStandingPlan';
 import { useNow } from '../../ui/useNow';
 import { DayRow, GoalsTile, MonthGrid, MonthLegend, PlanLine } from '../../ui/weekParts';
 
@@ -103,6 +104,7 @@ function MonthPlans({ mode, setMode }: { mode: Mode; setMode: (m: Mode) => void 
   const m = useMemo(() => buildMonth(s, now, offset), [s, now, offset]);
   const cards = useMemo(() => dayCards(s, selected, today), [s, selected, today]);
   const canPlan = selected >= today;
+  const moveStanding = useMoveStandingPlan();
 
   const goMonth = (next: number) => {
     setOffset(next);
@@ -115,7 +117,7 @@ function MonthPlans({ mode, setMode }: { mode: Mode; setMode: (m: Mode) => void 
     <Screen>
       <Header
         title={m.title}
-        sub={`${m.year} · plans only`}
+        sub={`${m.year} · hangouts and birthdays`}
         onBack={() => goMonth(m.offset - 1)}
         onNext={() => goMonth(m.offset + 1)}
         backOff={m.offset <= m.minOffset}
@@ -168,8 +170,9 @@ function MonthPlans({ mode, setMode }: { mode: Mode; setMode: (m: Mode) => void 
                   ? () => router.push({ pathname: '/plan', params: { id: c.planId! } })
                   : c.eventKey
                     ? () => router.push({ pathname: '/event/[key]', params: { key: c.eventKey! } })
-                    : undefined
+                    : moveStanding(c)
               }
+              {...(moveStanding(c) ? { hint: MOVE_HINT } : {})}
             />
           ))
         )}
@@ -178,7 +181,7 @@ function MonthPlans({ mode, setMode }: { mode: Mode; setMode: (m: Mode) => void 
       <Tile style={styles.stats}>
         <View style={{ flex: 1 }}>
           <Txt size={12} color={t.muted}>
-            Plans this month
+            Hangouts & birthdays
           </Txt>
           <Txt size={16} weight={600} color={t.ink}>
             {m.planCount}

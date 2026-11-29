@@ -1,4 +1,4 @@
-import { addTask, buildPriorities, deleteTask, effectiveUrgency, plannedLabel, toggleTaskDone, updateTask } from './tasks';
+import { addTask, buildPriorities, deleteTask, effectiveUrgency, plannedLabel, reorderTask, toggleTaskDone, updateTask } from './tasks';
 import { emptyState } from './template';
 import type { Task } from './types';
 
@@ -112,4 +112,29 @@ describe('the Priorities view', () => {
     expect(v.done.map((r) => r.id)).toEqual(['f']);
     expect(buildPriorities(sample(), WED, 'health').sections).toEqual([]);
   });
+});
+
+test('the owner can reorder a list; new tasks go after, and a task moved to another list goes to its end', () => {
+  let s = emptyState();
+  s.tasks = {
+    a: task({ id: 'a', title: 'A', urgency: 'now', createdAt: '1' }),
+    b: task({ id: 'b', title: 'B', urgency: 'now', createdAt: '2' }),
+    c: task({ id: 'c', title: 'C', urgency: 'now', createdAt: '3' }),
+    d: task({ id: 'd', title: 'D', urgency: 'soon', createdAt: '4' }),
+  };
+  const now = (st: typeof s) => buildPriorities(st, '2026-11-02', 'all').sections.find((x) => x.id === 'now')!.rows.map((r) => r.id);
+  expect(now(s)).toEqual(['a', 'b', 'c']);
+  s = reorderTask(s, ['a', 'b', 'c'], 'c', -1);
+  expect(now(s)).toEqual(['a', 'c', 'b']);
+  s = reorderTask(s, now(s), 'c', -1);
+  expect(now(s)).toEqual(['c', 'a', 'b']);
+  expect(reorderTask(s, now(s), 'c', -1)).toBe(s); // already first
+  s.tasks.e = task({ id: 'e', title: 'E', urgency: 'now', createdAt: '0' });
+  expect(now(s)).toEqual(['c', 'a', 'b', 'e']);
+  s = updateTask(s, 'c', { urgency: 'soon' }, new Date());
+  expect(s.tasks.c.order).toBeUndefined();
+  s = updateTask(s, 'c', { urgency: 'now' }, new Date());
+  expect(now(s)).toEqual(['a', 'b', 'e', 'c']);
+  // Soon keeps its own order, apart from Now.
+  expect(buildPriorities(s, '2026-11-02', 'all').sections.find((x) => x.id === 'soon')!.rows.map((r) => r.id)).toEqual(['d']);
 });

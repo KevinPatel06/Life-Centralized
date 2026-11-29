@@ -65,6 +65,8 @@ export interface DayRecord {
   events?: EventSnapshot[];
 }
 export interface Move { id: string; fromDate: ISODate; itemId: string; toDate: ISODate; toBlock: BlockId; at: string }
+/** A standing plan shown on another day of the same week, for that week only. `fromDate` is its usual day. */
+export interface PlanMove { id: string; planId: string; fromDate: ISODate; toDate: ISODate; at: string }
 
 export interface Task {
   id: string;
@@ -79,6 +81,8 @@ export interface Task {
   noteUpdatedAt?: string;
   createdAt: string;
   doneAt?: string;
+  /** Place in its Now / Soon list, set when the owner reorders it. Lower comes first; unset goes after. */
+  order?: number;
 }
 export interface Plan {
   id: string;
@@ -134,6 +138,7 @@ export interface AppState {
   days: Record<ISODate, DayRecord>;
   weeks: Record<ISODate, WeekRecord>;
   moves: Record<string, Move>;
+  planMoves: Record<string, PlanMove>;
   tasks: Record<string, Task>;
   plans: Record<string, Plan>;
   notes: Record<string, Note>;

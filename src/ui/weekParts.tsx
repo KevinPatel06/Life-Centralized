@@ -2,6 +2,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { DayStatus, MonthDay, MonthView, WeekCard, WeekDay, WeekGoal, WeekRow } from '../domain/week';
+import { weekdayShort } from '../lib/format';
 import { Icon, type IconName } from './Icon';
 import { Tile } from './kit';
 import { type Theme, planTint } from './theme';
@@ -174,8 +175,15 @@ export function RoutineRow({ row, onPress, first }: { row: WeekRow; onPress: () 
   );
 }
 
+function sourceLine(card: WeekCard): string {
+  if (card.source === 'iphone') return ' · iPhone calendar';
+  if (card.source !== 'routine') return '';
+  if (card.standing?.moved) return ` · moved from ${weekdayShort(card.standing.from)} this week`;
+  return ' · every week';
+}
+
 /** A plan in the day sheet or under the month: a colored bar, title and time. */
-export function PlanLine({ card, onPress, first }: { card: WeekCard; onPress?: () => void; first: boolean }) {
+export function PlanLine({ card, onPress, first, hint }: { card: WeekCard; onPress?: () => void; first: boolean; hint?: string }) {
   const t = useTheme();
   const tint = planTint(card.kind, t);
   return (
@@ -183,6 +191,7 @@ export function PlanLine({ card, onPress, first }: { card: WeekCard; onPress?: (
       disabled={!onPress}
       onPress={onPress}
       accessibilityRole={onPress ? 'button' : 'text'}
+      {...(hint ? { accessibilityHint: hint } : {})}
       style={({ pressed }) => [styles.planLine, !first && { borderTopWidth: 1, borderTopColor: t.line }, { opacity: pressed ? 0.7 : 1 }]}
     >
       <View style={[styles.bar, { backgroundColor: tint.dot }]} />
@@ -192,7 +201,8 @@ export function PlanLine({ card, onPress, first }: { card: WeekCard; onPress?: (
         </Txt>
         <Txt size={12.5} color={t.muted}>
           {card.time}
-          {card.source === 'iphone' ? ' · iPhone calendar' : card.source === 'routine' ? ' · every week' : ''}
+          {sourceLine(card)}
+          {hint && card.standing ? ' · tap to move' : ''}
         </Txt>
       </View>
       <Icon name={cardLook(card.kind)} size={16} color={t.muted} />
@@ -202,7 +212,7 @@ export function PlanLine({ card, onPress, first }: { card: WeekCard; onPress?: (
 
 const MAX_DOTS = 3;
 
-/** The month of plans. Days with plans get a soft fill and a dot per plan; free days are just the number. */
+/** The month of hangouts and birthdays. Days with one get a soft fill and a dot each; the rest are just the number. */
 export function MonthGrid({ month, selected, onSelect }: { month: MonthView; selected: string; onSelect: (d: MonthDay) => void }) {
   const t = useTheme();
   return (
@@ -227,7 +237,7 @@ export function MonthGrid({ month, selected, onSelect }: { month: MonthView; sel
                   key={d.date}
                   accessibilityRole="button"
                   accessibilityState={{ selected: isSel }}
-                  accessibilityLabel={`${d.date}, ${busy ? `${d.kinds.length} plan${d.kinds.length > 1 ? 's' : ''}` : 'free'}`}
+                  accessibilityLabel={`${d.date}, ${busy ? d.kinds.map((k) => (k === 'birthday' ? 'birthday' : 'hangout')).join(', ') : 'nothing'}`}
                   onPress={() => onSelect(d)}
                   style={[styles.cell, { backgroundColor: bg }, isSel && !d.isToday && { borderWidth: 2, borderColor: t.ink }]}
                 >
@@ -252,10 +262,8 @@ export function MonthGrid({ month, selected, onSelect }: { month: MonthView; sel
 export function MonthLegend() {
   const t = useTheme();
   const items: [string, string][] = [
-    ['Food', t.tint.food.dot],
     ['Hangouts', t.tint.hangout.dot],
     ['Birthdays', t.tint.birthday.dot],
-    ['Other', t.tint.other.dot],
   ];
   return (
     <View style={styles.legend}>

@@ -1,5 +1,13 @@
 import { emptyState } from './template';
-import { QUICK_PICKS, canSavePlan, deletePlan, draftFromPlan, newDraft, pickQuick, savePlan, typeTitle } from './plans';
+import {
+  QUICK_PICKS,
+  canSavePlan,
+  moveStandingPlan,
+  standingPlanDate,
+  standingPlanTargets, deletePlan, draftFromPlan, newDraft, pickQuick,
+  savePlan,
+  typeTitle,
+} from './plans';
 
 const today = '2026-11-04'; // Wednesday; this week starts Nov 2
 const now = new Date(2026, 10, 4, 12, 0);
@@ -56,4 +64,37 @@ test('a plan made from a note marks the note', () => {
 test('deletePlan removes it', () => {
   const { state, id } = savePlan(emptyState(), { ...newDraft(today, 'Plan'), when: { kind: 'at', time: 600 } }, now);
   expect(deletePlan(state, id).plans[id]).toBeUndefined();
+});
+
+describe('moving a standing plan for one week', () => {
+  const FRI = '2026-11-06';
+  const withStanding = () => {
+    const s = emptyState();
+    s.template.days[4].plans = [{ id: 'sp', title: 'Standing', when: { kind: 'block', block: 'evening' }, kind: 'hangout' }];
+    return s;
+  };
+
+  test('it can go to any other day left in its week, not a past day', () => {
+    expect(standingPlanTargets(withStanding(), FRI, 'sp', today)).toEqual(['2026-11-04', '2026-11-05', '2026-11-07', '2026-11-08']);
+  });
+
+  test('moving it, moving it again, and moving it back', () => {
+    let s = moveStandingPlan(withStanding(), FRI, 'sp', '2026-11-05', today, now);
+    expect(standingPlanDate(s, FRI, 'sp')).toBe('2026-11-05');
+    expect(Object.values(s.planMoves)).toHaveLength(1);
+    s = moveStandingPlan(s, FRI, 'sp', '2026-11-08', today, now);
+    expect(standingPlanDate(s, FRI, 'sp')).toBe('2026-11-08');
+    expect(Object.values(s.planMoves)).toHaveLength(1);
+    expect(standingPlanTargets(s, FRI, 'sp', today)).toContain(FRI);
+    s = moveStandingPlan(s, FRI, 'sp', FRI, today, now);
+    expect(s.planMoves).toEqual({});
+  });
+
+  test('refused for another week, a past day, an unknown plan, or once it has happened', () => {
+    const s = withStanding();
+    expect(moveStandingPlan(s, FRI, 'sp', '2026-11-10', today, now)).toBe(s);
+    expect(moveStandingPlan(s, FRI, 'sp', '2026-11-03', today, now)).toBe(s);
+    expect(moveStandingPlan(s, FRI, 'nope', '2026-11-05', today, now)).toBe(s);
+    expect(standingPlanTargets(s, FRI, 'sp', '2026-11-07')).toEqual([]);
+  });
 });

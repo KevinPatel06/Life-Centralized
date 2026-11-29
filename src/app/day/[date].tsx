@@ -13,6 +13,7 @@ import { Icon } from '../../ui/Icon';
 import { Label } from '../../ui/kit';
 import { useTheme } from '../../ui/ThemeContext';
 import { Txt } from '../../ui/Txt';
+import { MOVE_HINT, useMoveStandingPlan } from '../../ui/useMoveStandingPlan';
 import { useNow } from '../../ui/useNow';
 import { PlanLine, RoutineRow, StatusChip } from '../../ui/weekParts';
 
@@ -28,6 +29,7 @@ export default function DaySheet() {
   const lastPlanDay = addDays(weekStartOf(today), 7 * (MAX_WEEK_OFFSET + 1) - 1);
   const canPlan = date >= today && date <= lastPlanDay;
   const checkin = day.checkin;
+  const moveStanding = useMoveStandingPlan();
 
   return (
     <ScrollView style={{ backgroundColor: t.card }} contentContainerStyle={[styles.sheet, { paddingBottom: insets.bottom + 24 }]}>
@@ -94,8 +96,9 @@ export default function DaySheet() {
                   ? () => router.push({ pathname: '/plan', params: { id: c.planId! } })
                   : c.eventKey
                     ? () => router.push({ pathname: '/event/[key]', params: { key: c.eventKey! } })
-                    : undefined
+                    : moveStanding(c)
               }
+              {...(moveStanding(c) ? { hint: MOVE_HINT } : {})}
             />
           ))}
         </View>

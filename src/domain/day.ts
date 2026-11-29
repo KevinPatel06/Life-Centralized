@@ -22,7 +22,8 @@ export type DayEntry =
   | { type: 'moved'; key: string; item: DayItem; move: Move; done: boolean }
   | { type: 'task'; key: string; task: Task; done: boolean }
   | { type: 'plan'; key: string; plan: Plan; sort: number }
-  | { type: 'recurring'; key: string; plan: TemplatePlan; sort: number }
+  /** A standing plan. `from` is its usual date this week; `moved` when it was moved to this date for the week. */
+  | { type: 'recurring'; key: string; plan: TemplatePlan; sort: number; from: ISODate; moved: boolean }
   | { type: 'event'; key: string; event: ImportedEvent; sort: number };
 
 export type TickEntry = Extract<DayEntry, { done: boolean }>;
@@ -81,9 +82,19 @@ export function assembleDay(s: AppState, date: ISODate): { record: DayRecord; bl
     tick(task.planned.block ?? 'morning', { type: 'task', key: `task:${task.id}`, task, done: !!task.doneAt });
   }
 
+  const planMoves = Object.values(s.planMoves);
+  const movedAway = new Set(planMoves.filter((m) => m.fromDate === date && m.toDate !== date).map((m) => m.planId));
   for (const plan of record.plans) {
+    if (movedAway.has(plan.id)) continue;
     const { block, sort } = placeWhen(record.blocks, plan.when);
-    timed(block, { type: 'recurring', key: `rec:${plan.id}`, plan, sort });
+    timed(block, { type: 'recurring', key: `rec:${plan.id}`, plan, sort, from: date, moved: false });
+  }
+  for (const m of planMoves) {
+    if (m.toDate !== date || m.fromDate === date) continue;
+    const plan = dayRecordFor(s, m.fromDate).plans.find((p) => p.id === m.planId);
+    if (!plan) continue;
+    const { block, sort } = placeWhen(record.blocks, plan.when);
+    timed(block, { type: 'recurring', key: `rec:${plan.id}:${m.fromDate}`, plan, sort, from: m.fromDate, moved: true });
   }
   for (const plan of Object.values(s.plans)) {
     if (plan.date !== date) continue;

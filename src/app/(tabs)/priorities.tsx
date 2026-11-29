@@ -6,7 +6,7 @@ import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { useAppState, useStore } from '../../data/StoreContext';
 import { addNote, attachedNotes, deleteNote, inboxNotes, keepNote, noteToTask, savedNotes, undoNoteToTask } from '../../domain/notes';
-import { type PriorityRow, buildPriorities, toggleTaskDone } from '../../domain/tasks';
+import { type PriorityRow, buildPriorities, reorderTask, toggleTaskDone } from '../../domain/tasks';
 import { toISODate } from '../../lib/dates';
 import { font } from '../../ui/fonts';
 import { Icon } from '../../ui/Icon';
@@ -27,6 +27,7 @@ export default function PrioritiesScreen() {
   const [text, setText] = useState('');
   const [shelf, setShelf] = useState<Shelf>(null);
   const [made, setMade] = useState<string | null>(null); // note just turned into a task
+  const [ordering, setOrdering] = useState<'now' | 'soon' | null>(null); // the list being reordered
   const v = useMemo(() => buildPriorities(s, today, 'all'), [s, today]);
   const inbox = useMemo(() => inboxNotes(s), [s]);
   const noteCount = useMemo(() => savedNotes(s).length + attachedNotes(s, today).length, [s, today]);
@@ -157,6 +158,8 @@ export default function PrioritiesScreen() {
       {(['now', 'soon'] as const).map((id) => {
         const sec = section(id);
         if (!sec) return null;
+        const reordering = ordering === id && sec.rows.length > 1;
+        const ids = sec.rows.map((r) => r.id);
         return (
           <Tile key={id} style={{ paddingTop: 12, paddingBottom: 4 }}>
             <View style={styles.secHead}>
@@ -165,11 +168,28 @@ export default function PrioritiesScreen() {
                   {sec.name}
                 </Txt>
               </View>
-              <Txt size={13} color={t.muted}>
-                {sec.hint}
+              <Txt size={13} color={t.muted} style={{ flex: 1 }} numberOfLines={1}>
+                {reordering ? 'Top comes first' : sec.hint}
               </Txt>
+              {sec.rows.length > 1 ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={reordering ? `Done reordering ${sec.name}` : `Reorder ${sec.name}`}
+                  hitSlop={6}
+                  onPress={() => setOrdering(reordering ? null : id)}
+                  style={[styles.orderBtn, reordering && { backgroundColor: t.fabBg }]}
+                >
+                  <Txt size={13} weight={700} color={reordering ? t.fabInk : t.muted}>
+                    {reordering ? 'Done' : 'Reorder'}
+                  </Txt>
+                </Pressable>
+              ) : null}
             </View>
-            <Rows rows={sec.rows} onTick={tick} />
+            {reordering ? (
+              <OrderRows rows={sec.rows} onMove={(taskId, dir) => store.update((st) => reorderTask(st, ids, taskId, dir))} />
+            ) : (
+              <Rows rows={sec.rows} onTick={tick} />
+            )}
           </Tile>
         );
       })}
@@ -236,6 +256,44 @@ function Rows({ rows, onTick }: { rows: PriorityRow[]; onTick: (id: string) => v
   );
 }
 
+/** Reorder mode: each task numbered, with up and down arrows. */
+function OrderRows({ rows, onMove }: { rows: PriorityRow[]; onMove: (id: string, dir: -1 | 1) => void }) {
+  const t = useTheme();
+  return (
+    <View>
+      {rows.map((r, i) => (
+        <View key={r.id} style={[styles.orderRow, i > 0 && { borderTopWidth: 1, borderTopColor: t.line }]}>
+          <View style={[styles.rank, { backgroundColor: i === 0 ? t.accent : t.fieldBg }]}>
+            <Txt size={13} weight={700} color={i === 0 ? t.ringInk : t.ink}>
+              {i + 1}
+            </Txt>
+          </View>
+          <Txt size={16} weight={500} color={t.ink} numberOfLines={2} style={{ flex: 1 }}>
+            {r.title}
+          </Txt>
+          {([-1, 1] as const).map((dir) => {
+            const off = dir === -1 ? i === 0 : i === rows.length - 1;
+            return (
+              <Pressable
+                key={dir}
+                accessibilityRole="button"
+                accessibilityLabel={`${dir === -1 ? 'Move up' : 'Move down'}: ${r.title}`}
+                accessibilityState={{ disabled: off }}
+                disabled={off}
+                hitSlop={4}
+                onPress={() => onMove(r.id, dir)}
+                style={({ pressed }) => [styles.arrow, { backgroundColor: t.fieldBg, opacity: off ? 0.35 : pressed ? 0.6 : 1 }]}
+              >
+                <Icon name={dir === -1 ? 'up' : 'down'} size={18} color={t.ink} strokeWidth={2.4} />
+              </Pressable>
+            );
+          })}
+        </View>
+      ))}
+    </View>
+  );
+}
+
 function ShelfButton({ label, count, onPress, on = false, dark = false, dashed = false }: {
   label: string;
   count: number;
@@ -281,6 +339,10 @@ const styles = StyleSheet.create({
   sortRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 50, paddingVertical: 6 },
   sortBtn: { minHeight: 34, paddingHorizontal: 12, borderRadius: 99, justifyContent: 'center' },
   secHead: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingBottom: 2 },
+  orderBtn: { minHeight: 32, paddingHorizontal: 11, borderRadius: 99, justifyContent: 'center' },
+  orderRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 52, paddingVertical: 6 },
+  rank: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  arrow: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   secChip: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: 99 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 2, marginLeft: -10 },
   rowBody: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingVertical: 6 },

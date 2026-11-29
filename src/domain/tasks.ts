@@ -70,7 +70,11 @@ export function updateTask(s: AppState, id: string, patch: TaskPatch, now: Date)
   if (!old) return s;
   const next: Task = { ...old };
   if (patch.title !== undefined && patch.title.trim()) next.title = patch.title.trim();
-  if (patch.urgency) next.urgency = patch.urgency;
+  if (patch.urgency && patch.urgency !== old.urgency) {
+    next.urgency = patch.urgency;
+    // A task moved to another list goes to the end of it.
+    delete next.order;
+  }
   if (patch.tag) next.tag = patch.tag;
   if (patch.inProgress !== undefined) next.inProgress = patch.inProgress;
   if (patch.note !== undefined && patch.note !== old.note) {
@@ -189,6 +193,10 @@ export function buildPriorities(s: AppState, today: ISODate, filter: Tag | 'all'
     return [eff.overdue ? 0 : 1, t.due ?? '9999-99-99', t.inProgress ? 0 : 1, t.createdAt] as const;
   };
   const byRank = (a: Task, b: Task) => {
+    // The owner's own order comes first; tasks they haven't placed follow, by due date and age.
+    const oa = a.order ?? Infinity;
+    const ob = b.order ?? Infinity;
+    if (oa !== ob) return oa < ob ? -1 : 1;
     const x = rank(a);
     const y = rank(b);
     for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1;
@@ -207,4 +215,22 @@ export function buildPriorities(s: AppState, today: ISODate, filter: Tag | 'all'
       return r;
     });
   return { open: open.length, inProgress: open.filter((t) => t.inProgress).length, sections, done };
+}
+
+/**
+ * Move one task up or down its list. `ids` is the list as shown (Now or Soon); every task in it gets its place
+ * stored, so the list keeps that order from then on.
+ */
+export function reorderTask(s: AppState, ids: string[], id: string, dir: -1 | 1): AppState {
+  const i = ids.indexOf(id);
+  const j = i + dir;
+  if (i < 0 || j < 0 || j >= ids.length) return s;
+  const next = [...ids];
+  [next[i], next[j]] = [next[j], next[i]];
+  const tasks = { ...s.tasks };
+  next.forEach((taskId, order) => {
+    const task = tasks[taskId];
+    if (task && task.order !== order) tasks[taskId] = { ...task, order };
+  });
+  return { ...s, tasks };
 }

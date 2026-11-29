@@ -12,6 +12,7 @@ const COLLECTIONS = {
   day: 'days',
   week: 'weeks',
   move: 'moves',
+  planMove: 'planMoves',
   task: 'tasks',
   plan: 'plans',
   note: 'notes',
@@ -31,6 +32,8 @@ function dateOf(kind: Kind, s: AppState, id: string): string | null {
       return s.weeks[id].weekStart;
     case 'move':
       return s.moves[id].toDate;
+    case 'planMove':
+      return s.planMoves[id].toDate;
     case 'task': {
       const doneAt = s.tasks[id].doneAt;
       return doneAt ? localDate(doneAt) : null;

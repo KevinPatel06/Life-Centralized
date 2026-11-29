@@ -1,5 +1,6 @@
 import { localISO, routineState } from '../test/fixtures';
 import { openDays } from './lifecycle';
+import { moveStandingPlan } from './plans';
 import type { AppState } from './types';
 import { generateDayRecord } from './template';
 import { buildDay, buildMonth, buildWeek, minWeekOffset, nextFreeWeekend } from './week';
@@ -69,7 +70,9 @@ test('future weeks show the template with goals at zero and save nothing', () =>
 test('a day with only a recurring plan has plans', () => {
   const friday = buildWeek(state(), wednesday, 0).days[4];
   expect(friday.hasPlans).toBe(true);
-  expect(friday.cards).toEqual([{ key: 'rec:fr', time: 'Evening', title: 'Recurring F', kind: 'hangout', source: 'routine' }]);
+  expect(friday.cards).toEqual([
+    { key: 'rec:fr', time: 'Evening', title: 'Recurring F', kind: 'hangout', source: 'routine', standing: { planId: 'fr', from: '2026-11-06', moved: false } },
+  ]);
 });
 
 test('days carry their check-in status', () => {
@@ -145,7 +148,7 @@ test('the day sheet builds one date', () => {
   expect(day.rows.map((r) => r.title)).toEqual(['Item H']);
 });
 
-test('the month shows plans only, Monday-first rows, and the next free weekend', () => {
+test('the month shows hangouts and birthdays only, Monday-first rows, and the next free weekend', () => {
   const s = state();
   s.plans = {
     p1: { id: 'p1', title: 'Plan 1', date: '2026-11-07', when: { kind: 'block', block: 'afternoon' }, kind: 'lunch', note: '', addToCalendar: false, createdAt: 'x' },
@@ -158,12 +161,28 @@ test('the month shows plans only, Monday-first rows, and the next free weekend',
   const byDate = Object.fromEntries(month.weeks.flat().map((d) => [d.date, d]));
   expect(byDate['2026-11-02'].kinds).toEqual([]); // routine only: not a plan
   expect(byDate['2026-11-06'].kinds).toEqual(['hangout']); // the recurring Friday plan
-  expect(byDate['2026-11-07'].kinds).toEqual(['lunch']);
+  expect(byDate['2026-11-07'].kinds).toEqual(['hangout']); // a lunch shows as a hangout
   expect(byDate['2026-11-04']).toMatchObject({ isToday: true });
-  // Four Fridays with the recurring plan, plus Plan 1.
+  // Four Fridays with the recurring hangout, plus the lunch.
   expect(month.planCount).toBe(5);
   expect(month.nextFreeWeekend).toBe('Nov 14 – 15');
   expect(nextFreeWeekend(s, '2026-11-08')).toBe('Nov 14 – 15');
   expect(buildMonth(s, wednesday, -3).offset).toBe(0);
   expect(buildMonth(s, wednesday, 1)).toMatchObject({ title: 'December', weeks: expect.any(Array) });
+});
+
+test('a standing plan moved for one week shows on its new day only, that week', () => {
+  const s = moveStandingPlan(state(), '2026-11-06', 'fr', '2026-11-08', '2026-11-04', wednesday);
+  const week = buildWeek(s, wednesday, 0);
+  const fri = week.days[4];
+  const sun = week.days[6];
+  expect(fri.cards).toEqual([]);
+  expect(fri.free).toBe(true);
+  expect(sun.cards).toEqual([
+    expect.objectContaining({ title: 'Recurring F', kind: 'hangout', source: 'routine', standing: { planId: 'fr', from: '2026-11-06', moved: true } }),
+  ]);
+  // Next week is untouched.
+  expect(buildWeek(s, wednesday, 1).days[4].cards).toEqual([
+    expect.objectContaining({ title: 'Recurring F', standing: { planId: 'fr', from: '2026-11-13', moved: false } }),
+  ]);
 });
