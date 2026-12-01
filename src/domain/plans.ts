@@ -1,8 +1,8 @@
 // Plans made in the app (spec §3.5): quick picks, the 8-week window, add, edit, delete.
 import { addDays, weekStartOf } from '../lib/dates';
 import { newId } from '../lib/id';
-import { dayRecordFor } from './day';
-import type { AppState, ISODate, Plan, PlanKind, PlanMove, When } from './types';
+import { dayRecordFor, planEnd } from './day';
+import type { AppState, ISODate, Plan, PlanAlert, PlanKind, PlanMove, When } from './types';
 
 export interface QuickPick { title: string; kind: PlanKind; when: When }
 
@@ -12,21 +12,36 @@ export const QUICK_PICKS: QuickPick[] = [
   { title: 'Hangout', kind: 'hangout', when: { kind: 'block', block: 'evening' } },
 ];
 
+/** The alert choices on the plan sheet, all at 9 AM. */
+export const PLAN_ALERTS: { id: PlanAlert | null; label: string }[] = [
+  { id: null, label: 'None' },
+  { id: 'dayOf', label: 'Same day' },
+  { id: 'dayBefore', label: 'Day before' },
+  { id: 'twoDaysBefore', label: '2 days before' },
+];
+
 /** This week plus 8 more. */
 export const PLAN_WINDOW_DAYS = 63;
 
 export interface PlanDraft {
+  /** The owner's name for it ("Dinner with Sam"). Blank uses the kind's name. */
   title: string;
   kind: PlanKind;
+  /** First day. */
   date: ISODate;
+  /** Last day; the same as `date` for a one-day plan. */
+  endDate: ISODate;
   when: When | null;
   note: string;
   addToCalendar: boolean;
+  /** The 9 AM alert on the iPhone event, or null for none. */
+  alert: PlanAlert | null;
   fromNoteId?: string;
 }
 
+/** New plans get a 9 AM alert on the day. */
 export function newDraft(date: ISODate, title = ''): PlanDraft {
-  return { title, kind: 'other', date, when: null, note: '', addToCalendar: true };
+  return { title, kind: 'other', date, endDate: date, when: null, note: '', addToCalendar: true, alert: 'dayOf' };
 }
 
 export function draftFromPlan(p: Plan): PlanDraft {
@@ -34,21 +49,45 @@ export function draftFromPlan(p: Plan): PlanDraft {
     title: p.title,
     kind: p.kind,
     date: p.date,
+    endDate: planEnd(p),
     when: p.when,
     note: p.note,
     addToCalendar: p.addToCalendar,
+    alert: p.alert ?? null,
     ...(p.fromNoteId ? { fromNoteId: p.fromNoteId } : {}),
   };
 }
 
-export function pickQuick(d: PlanDraft, pick: QuickPick): PlanDraft {
-  return { ...d, title: pick.title, kind: pick.kind, when: pick.when };
+const sameWhen = (a: When | null, b: When) => !!a && JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * Lunch, Dinner or Hangout. The name stays as typed. Tapping the selected one again clears it (an "other" plan).
+ * The kind's usual time is filled in when no time was picked yet, or when the time was the last kind's default.
+ */
+export function pickKind(d: PlanDraft, pick: QuickPick): PlanDraft {
+  if (d.kind === pick.kind) return { ...d, kind: 'other' };
+  const prev = QUICK_PICKS.find((p) => p.kind === d.kind);
+  const keepTime = d.when !== null && !(prev && sameWhen(d.when, prev.when));
+  return { ...d, kind: pick.kind, when: keepTime ? d.when : pick.when };
 }
 
-/** A custom title clears the quick pick (the suggested time stays). */
+/** The name doesn't change the kind. */
 export function typeTitle(d: PlanDraft, text: string): PlanDraft {
-  const pick = QUICK_PICKS.find((p) => p.kind === d.kind);
-  return { ...d, title: text, kind: pick && text === pick.title ? d.kind : 'other' };
+  return { ...d, title: text };
+}
+
+/** What a plan is saved as: its name, or "Dinner" when only the kind was picked. */
+export function draftTitle(d: PlanDraft): string {
+  return d.title.trim() || (QUICK_PICKS.find((p) => p.kind === d.kind)?.title ?? '');
+}
+
+/**
+ * Tap a day on the day strip. One day picked and a later one tapped: the plan runs from the first to that day.
+ * Anything else starts over on the tapped day.
+ */
+export function pickDay(d: PlanDraft, date: ISODate): PlanDraft {
+  if (d.endDate === d.date && date > d.date) return { ...d, endDate: date };
+  return { ...d, date, endDate: date };
 }
 
 export function planWindow(today: ISODate): { first: ISODate; last: ISODate } {
@@ -57,10 +96,11 @@ export function planWindow(today: ISODate): { first: ISODate; last: ISODate } {
 }
 
 export function canSavePlan(d: PlanDraft, today: ISODate): boolean {
-  if (!d.title.trim() || !d.when) return false;
-  if (d.when.kind === 'range' && d.when.end <= d.when.start) return false;
+  if (!draftTitle(d) || !d.when) return false;
+  // A long plan can end in the morning of its last day, before the time it started on the first.
+  if (d.when.kind === 'range' && d.when.end <= d.when.start && d.endDate === d.date) return false;
   const { first, last } = planWindow(today);
-  return d.date >= first && d.date <= last;
+  return d.date >= first && d.endDate >= d.date && d.endDate <= last;
 }
 
 /** Create a plan, or update one in place (keeping its id, creation time and iPhone event). */
@@ -72,12 +112,14 @@ export function savePlan(s: AppState, d: PlanDraft, now: Date, id?: string): { s
   const noteChanged = d.note.trim() !== '' && d.note !== (existing?.note ?? '');
   const plan: Plan = {
     id: planId,
-    title: d.title.trim(),
+    title: draftTitle(d),
     date: d.date,
+    ...(d.endDate > d.date ? { endDate: d.endDate } : {}),
     when: d.when,
     kind: d.kind,
     note: d.note,
     addToCalendar: d.addToCalendar,
+    ...(d.alert ? { alert: d.alert } : {}),
     createdAt: existing?.createdAt ?? stamp,
     ...(existing?.calendarEventId ? { calendarEventId: existing.calendarEventId } : {}),
     ...(noteChanged ? { noteUpdatedAt: stamp } : existing?.noteUpdatedAt ? { noteUpdatedAt: existing.noteUpdatedAt } : {}),

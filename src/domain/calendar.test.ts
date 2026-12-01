@@ -5,13 +5,15 @@ import {
   calendarGroups,
   headsUp,
   mergeImport,
+  planAlarms,
   planEventTimes,
   planPhoneAction,
   setCalendarKept,
   setEventKept,
+  setGroupKept,
   setPlanEventId,
 } from './calendar';
-import { visibleEvents } from './day';
+import { isBirthday, visibleEvents } from './day';
 import { openDays } from './lifecycle';
 import type { AppState, Plan } from './types';
 
@@ -80,8 +82,53 @@ test('calendar groups count kept events and label each one', () => {
   ]);
   expect(kept).toBe(3);
   expect(total).toBe(4);
-  expect(groups[0].events[0]).toEqual({ key: expect.any(String), title: "Person A's Birthday", when: 'Sat, Nov 7th · All day', kept: true });
+  expect(groups[0].events[0]).toEqual({ key: expect.any(String), title: "Person A's Birthday", when: 'Sat, Nov 7th · All day', kept: true, on: true });
   expect(groups[1].events.find((e) => !e.kept)?.when).toBe('Thu, Nov 5th · 7:45 PM');
+});
+
+test('an event with "birthday" in its name is a birthday, listed under Birthdays', () => {
+  const extra = [
+    ...events,
+    ev('kb', 'a', localISO(2026, 11, 9), localISO(2026, 11, 10), true, "Person B's birthday"),
+    ev('kd', 'a', localISO(2026, 11, 10, 18), localISO(2026, 11, 10, 20), false, 'Person C bday'),
+  ];
+  const s = mergeImport(openDays(routineState(), '2026-11-04'), cals, extra, now);
+  const kb = s.calendar.events.find((e) => e.eventId === 'kb')!;
+  const kd = s.calendar.events.find((e) => e.eventId === 'kd')!;
+  expect(isBirthday(s, kb)).toBe(true);
+  expect(isBirthday(s, kd)).toBe(true);
+  expect(isBirthday(s, s.calendar.events.find((e) => e.eventId === 'x')!)).toBe(false);
+
+  const { groups, total } = calendarGroups(s);
+  expect(groups.map((g) => [g.title, g.total])).toEqual([
+    ['Birthdays', 3],
+    ['Cal A', 3],
+  ]);
+  expect(total).toBe(6);
+  expect(groups[0].events.map((e) => e.title)).toEqual(["Person A's Birthday", "Person B's birthday", 'Person C bday']);
+  expect(groups[0].borrowed).toEqual([kb.key, kd.key]);
+
+  // The Birthdays switch hides the borrowed ones too; their own calendar stays on.
+  const off = setGroupKept(s, groups[0], false);
+  expect(off.calendar.offCalendars).toEqual(['bd']);
+  expect(off.calendar.hidden).toEqual([kb.key, kd.key]);
+  const back = setGroupKept(off, groups[0], true);
+  expect(back.calendar).toMatchObject({ offCalendars: [], hidden: [] });
+});
+
+test('with no iPhone Birthdays calendar, birthday-named events still get a Birthdays group', () => {
+  const s = mergeImport(openDays(routineState(), '2026-11-04'), [cals[0]], [
+    ev('kb', 'a', localISO(2026, 11, 9), localISO(2026, 11, 10), true, "Person B's Birthday"),
+    ev('x', 'a', localISO(2026, 11, 5, 19, 45), localISO(2026, 11, 5, 20, 30)),
+  ], now);
+  const { groups } = calendarGroups(s);
+  expect(groups.map((g) => [g.id, g.title, g.total, g.on, g.calendarId])).toEqual([
+    ['birthdays', 'Birthdays', 1, true, undefined],
+    ['a', 'Cal A', 1, true, 'a'],
+  ]);
+  // Its calendar turned off: the row is shown but can't be checked.
+  expect(calendarGroups(setCalendarKept(s, 'a', false)).groups[0].events[0]).toMatchObject({ kept: false, on: false });
+  expect(headsUp(s, '2026-11-04')).toBe("Person B's Birthday is Monday · in 5 days");
 });
 
 test('the heads-up names the next birthday or anniversary within 7 days', () => {
@@ -109,6 +156,29 @@ test('plan event times for each kind of When', () => {
   expect(planEventTimes(s, plan({ kind: 'block', block: 'evening' }))).toEqual({ start: new Date(2026, 10, 5, 18), end: new Date(2026, 10, 5, 21) });
   const open = { ...s, template: { days: s.template.days.map((d) => ({ ...d, blocks: d.blocks.map((b) => (b.id === 'winddown' ? { ...b, end: null } : b)) })) } };
   expect(planEventTimes(open, plan({ kind: 'block', block: 'winddown' })).end).toEqual(new Date(2026, 10, 5, 23, 59));
+});
+
+test('a plan over several days runs from its start to its last day', () => {
+  const s = routineState();
+  const plan = (when: Plan['when']): Plan => ({ id: 'p', title: 'Trip', date: '2026-11-06', endDate: '2026-11-08', when, kind: 'other', note: '', addToCalendar: true, createdAt: 'x' });
+  expect(planEventTimes(s, plan({ kind: 'block', block: 'evening' }))).toEqual({ start: new Date(2026, 10, 6, 18), end: new Date(2026, 10, 8, 23, 59) });
+  expect(planEventTimes(s, plan({ kind: 'range', start: 17 * 60, end: 12 * 60 }))).toEqual({ start: new Date(2026, 10, 6, 17), end: new Date(2026, 10, 8, 12) });
+});
+
+test('a plan alert goes off at 9 AM on the day, the day before, or two days before', () => {
+  const s = routineState();
+  const plan = (alert?: Plan['alert'], when: Plan['when'] = { kind: 'at', time: 20 * 60 }): Plan => ({
+    id: 'p', title: 'Plan', date: '2026-11-05', when, kind: 'other', note: '', addToCalendar: true, createdAt: 'x', ...(alert ? { alert } : {}),
+  });
+  // Minutes from the 8 PM start back to 9 AM.
+  expect(planAlarms(s, plan('dayOf'))).toEqual([{ relativeOffset: -11 * 60 }]);
+  expect(planAlarms(s, plan('dayBefore'))).toEqual([{ relativeOffset: -(11 + 24) * 60 }]);
+  expect(planAlarms(s, plan('twoDaysBefore'))).toEqual([{ relativeOffset: -(11 + 48) * 60 }]);
+  // An evening block starts at 6 PM; a morning plan before 9 can get an alert after it starts.
+  expect(planAlarms(s, plan('dayOf', { kind: 'block', block: 'evening' }))).toEqual([{ relativeOffset: -9 * 60 }]);
+  expect(planAlarms(s, plan('dayOf', { kind: 'at', time: 8 * 60 }))).toEqual([{ relativeOffset: 60 }]);
+  // No alert: an empty list, so an old alert on the event is removed.
+  expect(planAlarms(s, plan())).toEqual([]);
 });
 
 test('what a plan needs on the phone', () => {

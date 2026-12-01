@@ -64,7 +64,8 @@ export async function ensureCentralized(knownId?: string): Promise<string> {
   return created.id;
 }
 
-export interface EventDetails { title: string; startDate: Date; endDate: Date; notes: string }
+/** `alarms` in minutes from the start; an empty list removes any alert the event had. */
+export interface EventDetails { title: string; startDate: Date; endDate: Date; notes: string; alarms: { relativeOffset: number }[] }
 
 /** Update the event if it still exists in that calendar; otherwise create it. Returns the event id. */
 export async function upsertEvent(calendarId: string, eventId: string | undefined, details: EventDetails): Promise<string> {

@@ -15,7 +15,7 @@ import {
   whenLabel,
 } from '../lib/format';
 import { type CheckinStatus, checkinStatus } from './checkin';
-import { type DayEntry, assembleDay, dayRecordFor, isBirthday, isTickable } from './day';
+import { type DayEntry, assembleDay, dayRecordFor, isBirthday, isBirthdayTitle, isTickable, planTimeLabel } from './day';
 import { goalCounts } from './lifecycle';
 import { canTick } from './ticks';
 import type { AppState, DayRecord, EventSnapshot, GoalId, ISODate, PlanKind } from './types';
@@ -87,8 +87,8 @@ export function minWeekOffset(s: AppState, today: ISODate): number {
   return -Math.round(daysBetween(weekStartOf(first), weekStartOf(today)) / 7) || 0;
 }
 
-function toCard(s: AppState, e: DayEntry): WeekCard | null {
-  if (e.type === 'plan') return { key: e.key, time: whenLabel(e.plan.when), title: e.plan.title, kind: e.plan.kind, source: 'plan', planId: e.plan.id };
+function toCard(s: AppState, e: DayEntry, date: ISODate): WeekCard | null {
+  if (e.type === 'plan') return { key: e.key, time: planTimeLabel(e.plan, date, whenLabel), title: e.plan.title, kind: e.plan.kind, source: 'plan', planId: e.plan.id };
   if (e.type === 'recurring') {
     return {
       key: e.key,
@@ -120,7 +120,7 @@ function snapshotCards(s: AppState, events: EventSnapshot[]): { allDay: WeekCard
     key: `event:${ev.key}`,
     time: ev.allDay ? 'All day' : clockAmPm(minutesOf(new Date(ev.start))),
     title: ev.title,
-    kind: birthdays.has(ev.calendarTitle) ? 'birthday' : 'event',
+    kind: birthdays.has(ev.calendarTitle) || isBirthdayTitle(ev.title) ? 'birthday' : 'event',
     source: 'iphone',
   });
   const sorted = [...events].sort((a, b) => a.start.localeCompare(b.start));
@@ -133,10 +133,10 @@ export function dayCards(s: AppState, date: ISODate, today: ISODate): WeekCard[]
   const entries = day.blocks.flatMap((b) => b.entries);
   if (date < weekStartOf(today)) {
     const snap = snapshotCards(s, day.record.events ?? []);
-    const own = entries.filter((e) => e.type !== 'event').map((e) => toCard(s, e));
+    const own = [...day.allDay, ...entries].filter((e) => e.type !== 'event').map((e) => toCard(s, e, date));
     return [...snap.allDay, ...own.filter((c): c is WeekCard => !!c), ...snap.timed];
   }
-  return [...day.allDay, ...entries].map((e) => toCard(s, e)).filter((c): c is WeekCard => !!c);
+  return [...day.allDay, ...entries].map((e) => toCard(s, e, date)).filter((c): c is WeekCard => !!c);
 }
 
 const cap = (w: string) => w[0].toUpperCase() + w.slice(1);
@@ -274,11 +274,11 @@ export function buildWeek(s: AppState, now: Date, offset: number): WeekView {
   };
 }
 
-// ——— Month: hangouts (lunches and dinners included) and birthdays only, so free days stand out ———
+// ——— Month: plans, birthdays and kept iPhone events, but never the routine, so free days stand out ———
 
-/** The only kinds the month grid shows. Lunches and dinners count as hangouts there. */
-export const MONTH_KINDS: CardKind[] = ['hangout', 'birthday'];
-const monthKind = (k: CardKind): CardKind => (k === 'lunch' || k === 'dinner' ? 'hangout' : k);
+/** The kinds the month grid shows: lunches and dinners count as hangouts, iPhone events as "other" (blue). */
+export const MONTH_KINDS: CardKind[] = ['hangout', 'birthday', 'other'];
+const monthKind = (k: CardKind): CardKind => (k === 'lunch' || k === 'dinner' ? 'hangout' : k === 'event' ? 'other' : k);
 
 export interface MonthDay { date: ISODate; dayNum: number; inMonth: boolean; isToday: boolean; past: boolean; kinds: CardKind[] }
 export interface MonthView {
@@ -289,7 +289,7 @@ export interface MonthView {
   year: number;
   /** Rows of 7, Monday first. */
   weeks: MonthDay[][];
-  /** Hangouts and birthdays in the month. */
+  /** Plans and birthdays in the month (standing plans from the routine don't count). */
   planCount: number;
   /** "Dec 26 – 27", the next Saturday and Sunday with no plans. */
   nextFreeWeekend?: string;
@@ -337,6 +337,7 @@ export function buildMonth(s: AppState, now: Date, offset: number): MonthView {
       const date = addDays(w, i);
       const inMonth = fromISODate(date).getMonth() === month;
       const kinds = dayCards(s, date, today)
+        .filter((c) => c.source !== 'routine')
         .map((c) => monthKind(c.kind))
         .filter((k) => MONTH_KINDS.includes(k));
       if (inMonth) planCount += kinds.length;

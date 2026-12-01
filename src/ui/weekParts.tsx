@@ -1,4 +1,4 @@
-// Week tab pieces (Bento): the goals tile, one row per day, plan chips, and the plans-only month grid.
+// Week tab pieces (Bento): the goals tile, one row per day, plan chips, and the month grid (plans, no routine).
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { DayStatus, MonthDay, MonthView, WeekCard, WeekDay, WeekGoal, WeekRow } from '../domain/week';
@@ -212,7 +212,7 @@ export function PlanLine({ card, onPress, first, hint }: { card: WeekCard; onPre
 
 const MAX_DOTS = 3;
 
-/** The month of hangouts and birthdays. Days with one get a soft fill and a dot each; the rest are just the number. */
+/** The month of hangouts, birthdays and other plans. Days with one get a soft fill and a dot each; the rest are just the number. */
 export function MonthGrid({ month, selected, onSelect }: { month: MonthView; selected: string; onSelect: (d: MonthDay) => void }) {
   const t = useTheme();
   return (
@@ -237,7 +237,7 @@ export function MonthGrid({ month, selected, onSelect }: { month: MonthView; sel
                   key={d.date}
                   accessibilityRole="button"
                   accessibilityState={{ selected: isSel }}
-                  accessibilityLabel={`${d.date}, ${busy ? d.kinds.map((k) => (k === 'birthday' ? 'birthday' : 'hangout')).join(', ') : 'nothing'}`}
+                  accessibilityLabel={`${d.date}, ${busy ? d.kinds.map((k) => (k === 'birthday' ? 'birthday' : k === 'hangout' ? 'hangout' : 'other plan')).join(', ') : 'nothing'}`}
                   onPress={() => onSelect(d)}
                   style={[styles.cell, { backgroundColor: bg }, isSel && !d.isToday && { borderWidth: 2, borderColor: t.ink }]}
                 >
@@ -264,6 +264,7 @@ export function MonthLegend() {
   const items: [string, string][] = [
     ['Hangouts', t.tint.hangout.dot],
     ['Birthdays', t.tint.birthday.dot],
+    ['Other', t.tint.other.dot],
   ];
   return (
     <View style={styles.legend}>

@@ -1,4 +1,4 @@
-// Week tab: a list of days (this week, past weeks for history, or weeks ahead), or a month of hangouts and birthdays.
+// Week tab: a list of days (this week, past weeks for history, or weeks ahead), or a month of plans (no routine).
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -117,7 +117,7 @@ function MonthPlans({ mode, setMode }: { mode: Mode; setMode: (m: Mode) => void 
     <Screen>
       <Header
         title={m.title}
-        sub={`${m.year} · hangouts and birthdays`}
+        sub={`${m.year} · plans and birthdays`}
         onBack={() => goMonth(m.offset - 1)}
         onNext={() => goMonth(m.offset + 1)}
         backOff={m.offset <= m.minOffset}
@@ -181,7 +181,7 @@ function MonthPlans({ mode, setMode }: { mode: Mode; setMode: (m: Mode) => void 
       <Tile style={styles.stats}>
         <View style={{ flex: 1 }}>
           <Txt size={12} color={t.muted}>
-            Hangouts & birthdays
+            Plans & birthdays
           </Txt>
           <Txt size={16} weight={600} color={t.ink}>
             {m.planCount}

@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { importFromPhone } from '../data/calendarSync';
 import { useAppState, useStore } from '../data/StoreContext';
-import { calendarGroups, setCalendarKept, setEventKept } from '../domain/calendar';
+import { calendarGroups, setEventKept, setGroupKept } from '../domain/calendar';
 import { Icon } from '../ui/Icon';
 import { BackLink, PrimaryButton, Switch } from '../ui/kit';
 import { useTheme } from '../ui/ThemeContext';
@@ -44,7 +44,7 @@ export default function CalendarScreen() {
           iPhone calendar
         </Txt>
         <Txt size={14} color={t.onBgMuted}>
-          Everything from this week through a year from today is here, so birthdays all year come in. Turn off a whole calendar, or uncheck single events.
+          Everything from this week through a year from today is here, so birthdays all year come in. Turn off a whole calendar, or uncheck single events. Anything with “birthday” in its name is listed under Birthdays.
         </Txt>
 
         {status === 'denied' ? (
@@ -67,16 +67,16 @@ export default function CalendarScreen() {
               <Txt size={13} color={t.onBgMuted}>
                 {g.kept} of {g.total}
               </Txt>
-              <Switch value={g.on} label={`Keep ${g.title}`} onChange={(on) => store.update((st) => setCalendarKept(st, g.id, on))} />
+              <Switch value={g.on} label={`Keep ${g.title}`} onChange={(on) => store.update((st) => setGroupKept(st, g, on))} />
             </View>
             {(expanded[g.id] ? g.events : g.events.slice(0, PREVIEW)).map((e) => (
               <Pressable
                 key={e.key}
                 accessibilityRole="checkbox"
-                accessibilityState={{ checked: e.kept, disabled: !g.on }}
-                disabled={!g.on}
+                accessibilityState={{ checked: e.kept, disabled: !e.on }}
+                disabled={!e.on}
                 onPress={() => store.update((st) => setEventKept(st, e.key, !e.kept))}
-                style={[styles.row, { opacity: g.on ? 1 : 0.45 }]}
+                style={[styles.row, { opacity: e.on ? 1 : 0.45 }]}
               >
                 <View style={[styles.mk, { borderColor: e.kept ? t.doneCheck : t.onBgMuted, backgroundColor: e.kept ? t.doneCheck : 'transparent' }]}>
                   {e.kept ? <Icon name="check" size={12} color={t.dark ? '#1C2620' : '#FFFFFF'} strokeWidth={3.5} /> : null}

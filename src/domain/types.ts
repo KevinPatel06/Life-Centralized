@@ -9,6 +9,8 @@ export type GoalId = 'gym' | 'trading' | 'cardio';
 export type Tag = 'trading' | 'health' | 'projects' | 'life';
 export type Urgency = 'now' | 'soon' | 'someday';
 export type PlanKind = 'lunch' | 'dinner' | 'hangout' | 'other';
+/** A 9 AM alert on the plan's iPhone event: on its (first) day, the day before, or two days before. */
+export type PlanAlert = 'dayOf' | 'dayBefore' | 'twoDaysBefore';
 
 /**
  * A null end means the block runs until midnight (Wind down with no bedtime).
@@ -87,12 +89,18 @@ export interface Task {
 export interface Plan {
   id: string;
   title: string;
+  /** The first day. */
   date: ISODate;
+  /** The last day of a plan that runs over several days (a weekend away). Unset for a one-day plan. */
+  endDate?: ISODate;
+  /** When it starts on its first day. */
   when: When;
   kind: PlanKind;
   note: string;
   noteUpdatedAt?: string;
   addToCalendar: boolean;
+  /** The 9 AM alert set on its iPhone event. Unset: no alert. */
+  alert?: PlanAlert;
   calendarEventId?: string;
   createdAt: string;
   fromNoteId?: string;

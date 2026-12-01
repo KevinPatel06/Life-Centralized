@@ -8,20 +8,22 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { pushPlan, removePlanEvent } from '../data/calendarSync';
 import { useAppState, useStore } from '../data/StoreContext';
 import {
+  PLAN_ALERTS,
   QUICK_PICKS,
   type PlanDraft,
   canSavePlan,
   deletePlan,
   draftFromPlan,
   newDraft,
-  pickQuick,
+  pickDay,
+  pickKind,
   planWindow,
   savePlan,
   typeTitle,
 } from '../domain/plans';
 import type { BlockId, Minutes, When } from '../domain/types';
 import { addDays, daysBetween, toISODate, weekStartOf } from '../lib/dates';
-import { BLOCK_NAME, clockAmPm, weekRange, weekdayLetter, whenLabel } from '../lib/format';
+import { BLOCK_NAME, clockAmPm, dateSpan, weekRange, weekdayLetter, whenLabel } from '../lib/format';
 import { Icon } from '../ui/Icon';
 import { Field, Label, PillButton, PrimaryButton, Switch } from '../ui/kit';
 import { useTheme } from '../ui/ThemeContext';
@@ -51,7 +53,7 @@ export default function PlanSheet() {
 
   const weekStart = addDays(window.first, offset * 7);
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)), [weekStart]);
-  const pick = QUICK_PICKS.find((p) => p.kind === draft.kind);
+  const multiDay = draft.endDate > draft.date;
   const timed = draft.when && draft.when.kind !== 'block' ? draft.when : null;
   const update = (patch: Partial<PlanDraft>) => setDraft((d) => ({ ...d, ...patch }));
 
@@ -108,20 +110,20 @@ export default function PlanSheet() {
         <Label>What&apos;s the plan?</Label>
         <View style={styles.three}>
           {QUICK_PICKS.map((p) => (
-            <PillButton key={p.kind} label={p.title} selected={draft.kind === p.kind && draft.title === p.title} onPress={() => setDraft((d) => pickQuick(d, p))} style={{ flex: 1 }} />
+            <PillButton key={p.kind} label={p.title} selected={draft.kind === p.kind} onPress={() => setDraft((d) => pickKind(d, p))} style={{ flex: 1 }} />
           ))}
         </View>
         <Field
-          value={draft.title === pick?.title ? '' : draft.title}
+          value={draft.title}
           onChangeText={(text) => setDraft((d) => typeTitle(d, text))}
-          placeholder="Or type your own"
+          placeholder={draft.kind === 'other' ? 'Name it: who or what' : 'Name it: who or what (optional)'}
           returnKeyType="done"
-          accessibilityLabel="Plan title"
+          accessibilityLabel="Plan name"
         />
       </View>
 
       <View style={styles.fld}>
-        <Label>Day</Label>
+        <Label>{multiDay ? 'Days' : 'Day'}</Label>
         <View style={styles.miniNav}>
           <RoundButton icon="left" label="Previous week" disabled={offset === 0} onPress={() => setOffset((o) => o - 1)} />
           <Txt size={14} weight={600} color={t.ink}>
@@ -131,32 +133,39 @@ export default function PlanSheet() {
         </View>
         <View style={styles.days7}>
           {days.map((d) => {
-            const on = draft.date === d;
+            const end = d === draft.date || d === draft.endDate;
+            const between = d > draft.date && d < draft.endDate;
             const disabled = d < today || d > window.last;
+            const bg = end ? t.accent : between ? t.sortBg : t.fieldBg;
             return (
               <Pressable
                 key={d}
                 accessibilityRole="button"
-                accessibilityState={{ selected: on, disabled }}
+                accessibilityState={{ selected: end || between, disabled }}
                 accessibilityLabel={d}
                 disabled={disabled}
-                onPress={() => update({ date: d })}
-                style={[styles.day, { backgroundColor: on ? t.accent : t.fieldBg, opacity: disabled ? 0.35 : 1 }]}
+                onPress={() => setDraft((x) => pickDay(x, d))}
+                style={[styles.day, { backgroundColor: bg, opacity: disabled ? 0.35 : 1 }, between && { borderWidth: 1.5, borderColor: t.sortLine }]}
               >
-                <Txt size={10.5} weight={600} color={on ? t.ringInk : t.muted}>
+                <Txt size={10.5} weight={600} color={end ? t.ringInk : between ? t.sortInk : t.muted}>
                   {weekdayLetter(d)}
                 </Txt>
-                <Txt kind="display" weight={600} size={17} color={on ? t.ringInk : t.ink}>
+                <Txt kind="display" weight={600} size={17} color={end ? t.ringInk : between ? t.sortInk : t.ink}>
                   {Number(d.slice(8))}
                 </Txt>
               </Pressable>
             );
           })}
         </View>
+        <Txt size={12.5} color={t.muted}>
+          {multiDay
+            ? `${dateSpan(draft.date, draft.endDate)} · ${daysBetween(draft.date, draft.endDate) + 1} days. Tap a day to start over.`
+            : 'Going for a few days? Tap the last day too.'}
+        </Txt>
       </View>
 
       <View style={styles.fld}>
-        <Label>When</Label>
+        <Label>{multiDay ? 'Starts' : 'When'}</Label>
         <View style={styles.three}>
           {BLOCKS.map((b) => (
             <PillButton
@@ -197,8 +206,8 @@ export default function PlanSheet() {
             ) : (
               <>
                 <Wheel label="From" value={timed.start} onChange={(start) => update({ when: { ...timed, start } })} dark={t.dark} />
-                <Wheel label="To" value={timed.end} onChange={(end) => update({ when: { ...timed, end } })} dark={t.dark} />
-                {timed.end <= timed.start ? (
+                <Wheel label={multiDay ? 'To, on the last day' : 'To'} value={timed.end} onChange={(end) => update({ when: { ...timed, end } })} dark={t.dark} />
+                {timed.end <= timed.start && !multiDay ? (
                   <Txt size={12.5} color={t.muted}>
                     The end needs to be after {clockAmPm(timed.start)}.
                   </Txt>
@@ -215,6 +224,24 @@ export default function PlanSheet() {
         </Txt>
         <Switch value={draft.addToCalendar} label="Also add to iPhone calendar" onChange={(addToCalendar) => update({ addToCalendar })} />
       </View>
+
+      {draft.addToCalendar ? (
+        <View style={styles.fld}>
+          <Label>{multiDay ? 'Alert at 9 AM (from the first day)' : 'Alert at 9 AM'}</Label>
+          <View style={styles.grid2}>
+            {PLAN_ALERTS.map((a) => (
+              <PillButton
+                key={a.label}
+                label={a.label}
+                accessibilityLabel={a.id ? `Alert at 9 AM, ${a.label.toLowerCase()}` : 'No alert'}
+                selected={draft.alert === a.id}
+                onPress={() => update({ alert: a.id })}
+                style={styles.half}
+              />
+            ))}
+          </View>
+        </View>
+      ) : null}
 
       <View style={styles.fld}>
         <Label>Note</Label>
@@ -273,6 +300,8 @@ const styles = StyleSheet.create({
   sheet: { paddingHorizontal: 18, paddingTop: 22, gap: 16 },
   fld: { gap: 8 },
   three: { flexDirection: 'row', gap: 8 },
+  grid2: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  half: { flexBasis: '47%', flexGrow: 1 },
   miniNav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   days7: { flexDirection: 'row', gap: 4 },

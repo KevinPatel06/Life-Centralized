@@ -148,10 +148,19 @@ test('the day sheet builds one date', () => {
   expect(day.rows.map((r) => r.title)).toEqual(['Item H']);
 });
 
-test('the month shows hangouts and birthdays only, Monday-first rows, and the next free weekend', () => {
+test('the month shows plans and birthdays but no routine, Monday-first rows, and the next free weekend', () => {
   const s = state();
   s.plans = {
     p1: { id: 'p1', title: 'Plan 1', date: '2026-11-07', when: { kind: 'block', block: 'afternoon' }, kind: 'lunch', note: '', addToCalendar: false, createdAt: 'x' },
+    p2: { id: 'p2', title: 'Haircut', date: '2026-11-10', when: { kind: 'at', time: 600 }, kind: 'other', note: '', addToCalendar: false, createdAt: 'x' },
+  };
+  s.calendar = {
+    ...s.calendar,
+    calendars: [{ id: 'cal-a', title: 'Cal A', color: '#000', isBirthdays: false }],
+    events: [
+      { key: 'e1', eventId: 'e1', calendarId: 'cal-a', title: 'Dentist', start: localISO(2026, 11, 11, 9), end: localISO(2026, 11, 11, 10), allDay: false, date: '2026-11-11' },
+      { key: 'b1', eventId: 'b1', calendarId: 'cal-a', title: "Person A's Birthday", start: localISO(2026, 11, 12), end: localISO(2026, 11, 13), allDay: true, date: '2026-11-12' },
+    ],
   };
   const month = buildMonth(s, wednesday, 0);
   expect(month).toMatchObject({ title: 'November', year: 2026, offset: 0 });
@@ -160,15 +169,31 @@ test('the month shows hangouts and birthdays only, Monday-first rows, and the ne
   expect(month.weeks[5][6]).toMatchObject({ date: '2026-12-06', inMonth: false });
   const byDate = Object.fromEntries(month.weeks.flat().map((d) => [d.date, d]));
   expect(byDate['2026-11-02'].kinds).toEqual([]); // routine only: not a plan
-  expect(byDate['2026-11-06'].kinds).toEqual(['hangout']); // the recurring Friday plan
+  expect(byDate['2026-11-06'].kinds).toEqual([]); // the standing Friday plan is part of the routine
   expect(byDate['2026-11-07'].kinds).toEqual(['hangout']); // a lunch shows as a hangout
+  expect(byDate['2026-11-10'].kinds).toEqual(['other']); // an "other" plan, in blue
+  expect(byDate['2026-11-11'].kinds).toEqual(['other']); // a kept iPhone event, in blue
+  expect(byDate['2026-11-12'].kinds).toEqual(['birthday']); // "birthday" in the name
   expect(byDate['2026-11-04']).toMatchObject({ isToday: true });
-  // Four Fridays with the recurring hangout, plus the lunch.
-  expect(month.planCount).toBe(5);
+  expect(month.planCount).toBe(4);
   expect(month.nextFreeWeekend).toBe('Nov 14 – 15');
   expect(nextFreeWeekend(s, '2026-11-08')).toBe('Nov 14 – 15');
   expect(buildMonth(s, wednesday, -3).offset).toBe(0);
   expect(buildMonth(s, wednesday, 1)).toMatchObject({ title: 'December', weeks: expect.any(Array) });
+});
+
+test('a plan over several days shows on each of them', () => {
+  const s = state();
+  s.plans = {
+    trip: { id: 'trip', title: 'Lake trip', date: '2026-11-07', endDate: '2026-11-09', when: { kind: 'block', block: 'evening' }, kind: 'other', note: '', addToCalendar: false, createdAt: 'x' },
+  };
+  const sat = buildWeek(s, wednesday, 0).days[5];
+  expect(sat.cards).toEqual([expect.objectContaining({ title: 'Lake trip', time: 'Evening · 3 days', planId: 'trip' })]);
+  expect(buildWeek(s, wednesday, 0).days[6].cards).toEqual([expect.objectContaining({ title: 'Lake trip', time: 'Day 2 of 3' })]);
+  expect(buildWeek(s, wednesday, 1).days[0].cards).toEqual([expect.objectContaining({ title: 'Lake trip', time: 'Day 3 of 3' })]);
+  expect(buildWeek(s, wednesday, 1).days[1].free).toBe(true);
+  const byDate = Object.fromEntries(buildMonth(s, wednesday, 0).weeks.flat().map((d) => [d.date, d]));
+  expect(['2026-11-07', '2026-11-08', '2026-11-09'].map((d) => byDate[d].kinds)).toEqual([['other'], ['other'], ['other']]);
 });
 
 test('a standing plan moved for one week shows on its new day only, that week', () => {

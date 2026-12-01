@@ -1,5 +1,5 @@
 // Moving data between the phone's calendars and the store (spec §3.5, §3.6).
-import { mergeImport, planEventTimes, planPhoneAction, setPlanEventId } from '../domain/calendar';
+import { mergeImport, planAlarms, planEventTimes, planPhoneAction, setPlanEventId } from '../domain/calendar';
 import { importWindow } from '../lib/dates';
 import { ensureCentralized, permission, readPhone, removeEvent, upsertEvent } from './phoneCalendar';
 import type { Store } from './store';
@@ -40,7 +40,8 @@ export async function pushPlan(store: Store, planId: string): Promise<void> {
   const calendarId = await ensureCentralized(known);
   if (calendarId !== known) store.update((s) => ({ ...s, settings: { ...s.settings, centralizedCalendarId: calendarId } }));
   const { start, end } = planEventTimes(store.getState(), plan);
-  const eventId = await upsertEvent(calendarId, plan.calendarEventId, { title: plan.title, startDate: start, endDate: end, notes: plan.note });
+  const alarms = planAlarms(store.getState(), plan);
+  const eventId = await upsertEvent(calendarId, plan.calendarEventId, { title: plan.title, startDate: start, endDate: end, notes: plan.note, alarms });
   store.update((s) => setPlanEventId(s, planId, eventId));
 }
 
